@@ -6,11 +6,12 @@ const table = (name: string) => ({
   name,
   kind: 'table' as const,
   columns: [{ name: 'id', dataType: 'integer', nullable: false, primaryKey: true }],
+  foreignKeys: [],
 });
 const schemas: Schema[] = [
-  { name: 'audit', relations: [table('logs')] },
-  { name: 'public', relations: [table('orders'), table('order.lines'), table('users')] },
-  { name: 'void', relations: [] },
+  { name: 'audit', searchRank: null, relations: [table('logs')] },
+  { name: 'public', searchRank: null, relations: [table('orders'), table('order.lines'), table('users')] },
+  { name: 'void', searchRank: null, relations: [] },
 ];
 
 describe('visibleRows', () => {
@@ -28,8 +29,8 @@ describe('visibleRows', () => {
 
   it('gives every row a distinct key, even with dots in names', () => {
     const tricky = [
-      { name: 'a.b', relations: [table('c')] },
-      { name: 'a', relations: [table('b.c')] },
+      { name: 'a.b', searchRank: null, relations: [table('c')] },
+      { name: 'a', searchRank: null, relations: [table('b.c')] },
     ];
 
     const rows = visibleRows(tricky, new Set([rowKey('a.b'), rowKey('a')]));

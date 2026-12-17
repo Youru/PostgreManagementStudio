@@ -1,6 +1,9 @@
 //! Structure of a database: schemas, relations and columns.
 
-use std::{collections::BTreeMap, time::Duration};
+use std::{
+    collections::{BTreeMap, HashMap},
+    time::Duration,
+};
 
 use serde::Serialize;
 use specta::Type;
@@ -12,18 +15,33 @@ const LOAD_TIMEOUT: Duration = Duration::from_secs(30);
 
 /// A schema and its relations, sorted by name.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Type)]
+#[serde(rename_all = "camelCase")]
 pub struct Schema {
     pub name: String,
+    /// Position in the search path, or `None` when its relations must be qualified.
+    pub search_rank: Option<i32>,
     pub relations: Vec<Relation>,
 }
 
 /// Anything that can be queried like a table.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Type)]
+#[serde(rename_all = "camelCase")]
 pub struct Relation {
     pub name: String,
     pub kind: RelationKind,
     /// In declaration order.
     pub columns: Vec<Column>,
+    pub foreign_keys: Vec<ForeignKey>,
+}
+
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Type)]
+#[serde(rename_all = "camelCase")]
+pub struct ForeignKey {
+    pub columns: Vec<String>,
+    pub target_schema: String,
+    pub target_relation: String,
+    /// Matches `columns`, position by position.
+    pub target_columns: Vec<String>,
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Type)]
@@ -57,30 +75,58 @@ pub async fn load(client: &Client) -> Result<Vec<Schema>, CoreError> {
 }
 
 async fn read_catalog(client: &Client) -> Result<Vec<Schema>, CoreError> {
+    let mut foreign_keys = read_foreign_keys(client).await?;
     let rows = client.query(include_str!("catalog.sql"), &[]).await?;
-    let mut schemas = BTreeMap::<String, Vec<Relation>>::new();
+    let mut schemas = BTreeMap::<String, Schema>::new();
     for row in &rows {
-        let relations = schemas.entry(row.try_get("schema")?).or_default();
+        let schema_name: String = row.try_get("schema")?;
+        let search_rank = row.try_get("search_rank")?;
+        let schema = schemas
+            .entry(schema_name.clone())
+            .or_insert_with(|| Schema {
+                name: schema_name.clone(),
+                search_rank,
+                relations: Vec::new(),
+            });
+        let relations = &mut schema.relations;
         // Schemas without relations, and relations without columns, yield a row of nulls.
         let Some(name) = row.try_get::<_, Option<String>>("relation")? else {
             continue;
         };
         // Rows are sorted, so the columns of a relation follow each other.
         if relations.last().is_none_or(|last| last.name != name) {
+            let key = (schema_name, name.clone());
             relations.push(Relation {
                 name,
                 kind: relation_kind(row.try_get("kind")?),
                 columns: Vec::new(),
+                foreign_keys: foreign_keys.remove(&key).unwrap_or_default(),
             });
         }
         if let (Some(relation), Some(column)) = (relations.last_mut(), read_column(row)?) {
             relation.columns.push(column);
         }
     }
-    Ok(schemas
-        .into_iter()
-        .map(|(name, relations)| Schema { name, relations })
-        .collect())
+    Ok(schemas.into_values().collect())
+}
+
+/// Foreign keys by schema and relation.
+async fn read_foreign_keys(
+    client: &Client,
+) -> Result<HashMap<(String, String), Vec<ForeignKey>>, CoreError> {
+    let rows = client.query(include_str!("foreign_keys.sql"), &[]).await?;
+    let mut keys = HashMap::<_, Vec<_>>::new();
+    for row in &rows {
+        keys.entry((row.try_get("schema")?, row.try_get("relation")?))
+            .or_default()
+            .push(ForeignKey {
+                columns: row.try_get("columns")?,
+                target_schema: row.try_get("target_schema")?,
+                target_relation: row.try_get("target_relation")?,
+                target_columns: row.try_get("target_columns")?,
+            });
+    }
+    Ok(keys)
 }
 
 fn read_column(row: &Row) -> Result<Option<Column>, CoreError> {

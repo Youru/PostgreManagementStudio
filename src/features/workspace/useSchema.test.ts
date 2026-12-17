@@ -6,7 +6,7 @@ vi.mock('@/shared/api/bindings', () => ({ commands: { loadSchema: vi.fn(), openC
 
 const loadSchema = vi.mocked(commands.loadSchema);
 const openConnection = vi.mocked(commands.openConnection);
-const schemas = [{ name: 'public', relations: [] }];
+const schemas = [{ name: 'public', searchRank: 1, relations: [] }];
 const closed = { code: 'connection.closed', message: '' };
 
 beforeEach(() => vi.resetAllMocks());

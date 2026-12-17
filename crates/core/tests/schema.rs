@@ -5,7 +5,7 @@ mod common;
 
 use pgv_core::{
     connection::{ConnectionId, Password, Sessions},
-    schema::{self, Column, Relation, RelationKind},
+    schema::{self, Column, ForeignKey, Relation, RelationKind},
 };
 use pretty_assertions::assert_eq;
 
@@ -44,6 +44,11 @@ async fn load_returns_user_schemas_relations_and_columns() {
             CREATE TABLE logs (at timestamptz) PARTITION BY RANGE (at);
             CREATE VIEW a_view AS SELECT 1 AS one;
             CREATE MATERIALIZED VIEW a_matview AS SELECT 1 AS one;
+            CREATE TABLE returns (
+                line_no int,
+                order_no bigint,
+                FOREIGN KEY (order_no, line_no) REFERENCES "Sales"."Order Lines" (order_id, line)
+            );
             "#,
         )
         .await
@@ -64,9 +69,22 @@ async fn load_returns_user_schemas_relations_and_columns() {
                 column("order_id", "bigint", false, true),
                 column("tags", "text[]", false, false),
             ],
+            foreign_keys: vec![],
         }]
     );
     assert_eq!(schemas[1].relations, []);
+    let ranks: Vec<_> = schemas.iter().map(|s| s.search_rank).collect();
+    assert_eq!(ranks, [None, None, Some(1)]);
+    let returns = schemas[2].relations.iter().find(|r| r.name == "returns");
+    assert_eq!(
+        returns.unwrap().foreign_keys,
+        [ForeignKey {
+            columns: vec!["order_no".into(), "line_no".into()],
+            target_schema: "Sales".into(),
+            target_relation: "Order Lines".into(),
+            target_columns: vec!["order_id".into(), "line".into()],
+        }]
+    );
     let public: Vec<_> = schemas[2]
         .relations
         .iter()
@@ -79,6 +97,7 @@ async fn load_returns_user_schemas_relations_and_columns() {
             ("a_view", RelationKind::View, 1),
             ("logs", RelationKind::PartitionedTable, 1),
             ("no_columns", RelationKind::Table, 0),
+            ("returns", RelationKind::Table, 2),
         ]
     );
 }

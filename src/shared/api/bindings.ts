@@ -19,7 +19,7 @@ export const commands = {
 	/** Closes a connection; does nothing when it is not open. */
 	closeConnection: (id: ConnectionId, options?: InvokeOptions) => __TAURI_INVOKE<void>("close_connection", { id }, options),
 	/** Reads the schemas, relations and columns of an open connection. */
-	loadSchema: (id: ConnectionId, options?: InvokeOptions) => __TAURI_INVOKE<Schema[]>("load_schema", { id }, options),
+	loadSchema: (id: ConnectionId, options?: InvokeOptions) => __TAURI_INVOKE<Schema_Serialize[]>("load_schema", { id }, options),
 };
 
 /** Built-in Tauri events */
@@ -110,6 +110,14 @@ export type ConnectionSettings = {
 	sslMode: SslMode,
 };
 
+export type ForeignKey = {
+	columns: string[],
+	targetSchema: string,
+	targetRelation: string,
+	/**  Matches `columns`, position by position. */
+	targetColumns: string[],
+};
+
 /**  A password whose `Debug` output is redacted so it cannot end up in logs. */
 export type Password = string;
 
@@ -122,13 +130,27 @@ export type Relation = {
 	kind: RelationKind,
 	/**  In declaration order. */
 	columns: Column[],
+	foreignKeys: ForeignKey[],
 };
 
 export type RelationKind = "table" | "partitioned-table" | "foreign-table" | "view" | "materialized-view";
 
 /**  A schema and its relations, sorted by name. */
-export type Schema = {
+export type Schema = Schema_Serialize | Schema_Deserialize;
+
+/**  A schema and its relations, sorted by name. */
+export type Schema_Deserialize = {
 	name: string,
+	/**  Position in the search path, or `None` when its relations must be qualified. */
+	searchRank?: number | null,
+	relations: Relation[],
+};
+
+/**  A schema and its relations, sorted by name. */
+export type Schema_Serialize = {
+	name: string,
+	/**  Position in the search path, or `None` when its relations must be qualified. */
+	searchRank: number | null,
 	relations: Relation[],
 };
 

@@ -5,6 +5,7 @@ import Message from 'primevue/message';
 import ProgressSpinner from 'primevue/progressspinner';
 import Splitter from 'primevue/splitter';
 import SplitterPanel from 'primevue/splitterpanel';
+import { SqlEditor, useDraft } from '@/features/sql-editor';
 import { commands, type ConnectionProfile } from '@/shared/api/bindings';
 import { call } from '@/shared/api/call';
 import { describeError } from '@/shared/api/errorMessages';
@@ -15,6 +16,7 @@ const props = defineProps<{ profile: ConnectionProfile }>();
 const emit = defineEmits<{ disconnected: [] }>();
 
 const { schemas, loading, error, load } = useSchema(props.profile.id);
+const draft = useDraft(props.profile.id);
 
 onMounted(load);
 
@@ -64,7 +66,7 @@ async function disconnect() {
       <ProgressSpinner v-else-if="loading" class="spinner" aria-label="Chargement de la structure" />
     </SplitterPanel>
     <SplitterPanel :size="75" class="content">
-      <p>L'éditeur SQL prendra place ici.</p>
+      <SqlEditor v-model="draft" :schemas="schemas" />
     </SplitterPanel>
   </Splitter>
 </template>
@@ -80,5 +82,5 @@ h1 { margin: 0; font-size: 1rem; }
 .tree { flex: 1; }
 .spinner { width: 2rem; height: 2rem; margin-top: 2rem; }
 .detail { margin: 0.25rem 0 0.5rem; font-size: 0.85em; overflow-wrap: anywhere; }
-.content { display: grid; place-items: center; color: var(--p-text-muted-color); }
+.content { min-width: 0; overflow: hidden; }
 </style>

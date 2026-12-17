@@ -1,6 +1,7 @@
 -- One row per column of every user relation, plus one for each empty schema or relation.
 SELECT
     n.nspname::text AS "schema",
+    array_position(current_schemas(false), n.nspname) AS "search_rank",
     c.relname::text AS "relation",
     c.relkind::text AS "kind",
     a.attname::text AS "column",
