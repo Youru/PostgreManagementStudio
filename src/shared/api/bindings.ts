@@ -10,7 +10,7 @@ export const commands = {
 	listConnections: (options?: InvokeOptions) => __TAURI_INVOKE<ConnectionProfile[]>("list_connections", undefined, options),
 	/** Creates or updates a connection. */
 	saveConnection: (draft: ConnectionDraft_Deserialize, options?: InvokeOptions) => __TAURI_INVOKE<ConnectionProfile>("save_connection", { draft }, options),
-	/** Deletes a connection and its stored password. */
+	/** Deletes a connection, its stored password and its history. */
 	deleteConnection: (id: ConnectionId, options?: InvokeOptions) => __TAURI_INVOKE<null>("delete_connection", { id }, options),
 	/** Tries to connect with the draft, without saving it. */
 	testConnection: (draft: ConnectionDraft_Deserialize, options?: InvokeOptions) => __TAURI_INVOKE<ServerInfo>("test_connection", { draft }, options),
@@ -24,6 +24,12 @@ export const commands = {
 	runQuery: (id: SessionId, sql: string, options?: InvokeOptions) => __TAURI_INVOKE<QueryResult>("run_query", { id, sql }, options),
 	/** Asks the server to stop the statement being run on a connection. */
 	cancelQuery: (id: SessionId, options?: InvokeOptions) => __TAURI_INVOKE<null>("cancel_query", { id }, options),
+	/** Returns the statements run on a connection, the latest first. */
+	listHistory: (connection: ConnectionId, options?: InvokeOptions) => __TAURI_INVOKE<HistoryEntry_Serialize[]>("list_history", { connection }, options),
+	/** Adds a statement to the history of a connection. */
+	recordHistory: (connection: ConnectionId, entry: HistoryEntry_Deserialize, options?: InvokeOptions) => __TAURI_INVOKE<null>("record_history", { connection, entry }, options),
+	/** Erases the history of a connection. */
+	clearHistory: (connection: ConnectionId, options?: InvokeOptions) => __TAURI_INVOKE<null>("clear_history", { connection }, options),
 };
 
 /** Built-in Tauri events */
@@ -134,6 +140,37 @@ export type ForeignKey = {
 	/**  Matches `columns`, position by position. */
 	targetColumns: string[],
 };
+
+/**  A statement that was sent to the server, and how it ended. */
+export type HistoryEntry = HistoryEntry_Serialize | HistoryEntry_Deserialize;
+
+/**  A statement that was sent to the server, and how it ended. */
+export type HistoryEntry_Deserialize = {
+	sql: string,
+	/**  ISO 8601 date in UTC. */
+	executedAt: string,
+	status: HistoryStatus,
+	elapsedMs: number,
+	/**  Rows returned or changed, when it is known and makes sense. */
+	rowCount?: number | null,
+	/**  What the server answered to a statement it refused. */
+	error?: string | null,
+};
+
+/**  A statement that was sent to the server, and how it ended. */
+export type HistoryEntry_Serialize = {
+	sql: string,
+	/**  ISO 8601 date in UTC. */
+	executedAt: string,
+	status: HistoryStatus,
+	elapsedMs: number,
+	/**  Rows returned or changed, when it is known and makes sense. */
+	rowCount: number | null,
+	/**  What the server answered to a statement it refused. */
+	error: string | null,
+};
+
+export type HistoryStatus = "succeeded" | "failed" | "cancelled";
 
 /**  A password whose `Debug` output is redacted so it cannot end up in logs. */
 export type Password = string;

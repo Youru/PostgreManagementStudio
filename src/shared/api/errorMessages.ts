@@ -15,7 +15,7 @@ const messages: Record<string, string> = {
   'query.unsupported_copy': 'COPY depuis STDIN ou vers STDOUT n\'est pas pris en charge.',
   'database.error': 'Le serveur a renvoyé une erreur.',
   'secrets.error': "Le trousseau du système n'est pas accessible.",
-  'storage.error': "Le fichier des connexions n'est pas accessible.",
+  'storage.error': "Les fichiers de l'application ne sont pas accessibles.",
   'storage.corrupt': 'Le fichier des connexions est illisible.',
 };
 

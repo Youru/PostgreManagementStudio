@@ -4,8 +4,10 @@ import Button from 'primevue/button';
 import ConfirmDialog from 'primevue/confirmdialog';
 import { useConfirm } from 'primevue/useconfirm';
 import type { Schema } from '@/shared/api/bindings';
+import HistoryPanel from './components/HistoryPanel.vue';
 import QueryPanel from './components/QueryPanel.vue';
-import { addTab, closeTab, reopenTab, shiftActive, updateTab, type QueryTab } from './tabs';
+import { addTab, closeTab, openSql, reopenTab, shiftActive, updateTab, type QueryTab } from './tabs';
+import { useHistory } from './useHistory';
 import { useTabs } from './useTabs';
 
 const props = defineProps<{ connectionId: string; schemas: Schema[] }>();
@@ -13,6 +15,8 @@ const emit = defineEmits<{ schemaChanged: [] }>();
 
 const confirm = useConfirm();
 const state = useTabs(props.connectionId);
+const { entries, error: historyError, load, record, clear } = useHistory(props.connectionId);
+const historyShown = ref(false);
 const bar = useTemplateRef<HTMLElement>('bar');
 // Panels are created when first shown, then kept with their results and running queries.
 const visited = reactive(new Set<string>());
@@ -101,6 +105,7 @@ function onShortcut(event: KeyboardEvent) {
   const key = `${event.shiftKey ? 'shift+' : ''}${event.key.toLowerCase()}`;
   if (key === 't') add();
   else if (key === 'shift+t') reopen();
+  else if (key === 'shift+h') historyShown.value = !historyShown.value;
   else if (key === 'w') requestClose(active);
   else if (key === 'tab') state.value = shiftActive(state.value, 1);
   else if (key === 'shift+tab') state.value = shiftActive(state.value, -1);
@@ -109,6 +114,7 @@ function onShortcut(event: KeyboardEvent) {
   event.stopPropagation();
 }
 
+onMounted(load);
 // Capturing, so that the editor does not handle these keys first.
 onMounted(() => window.addEventListener('keydown', onShortcut, true));
 onBeforeUnmount(() => window.removeEventListener('keydown', onShortcut, true));
@@ -180,28 +186,50 @@ onBeforeUnmount(() => window.removeEventListener('keydown', onShortcut, true));
         title="Rouvrir l'onglet fermé (Ctrl+Maj+T)"
         @click="reopen"
       />
+      <Button
+        class="history-toggle"
+        icon="pi pi-history"
+        label="Historique"
+        variant="text"
+        size="small"
+        severity="secondary"
+        title="Historique des requêtes (Ctrl+Maj+H)"
+        :aria-expanded="historyShown"
+        @click="historyShown = !historyShown"
+      />
     </div>
-    <template v-for="tab in state.tabs" :key="tab.id">
-      <div
-        v-if="visited.has(tab.id)"
-        v-show="tab.id === state.activeId"
-        :id="`panel-${tab.id}`"
-        class="content"
-        role="tabpanel"
-        :aria-label="tab.title"
-      >
-        <QueryPanel
-          :connection-id="connectionId"
-          :session-id="tab.id"
-          :sql="tab.sql"
-          :schemas="schemas"
-          :active="tab.id === state.activeId"
-          @update:sql="state = updateTab(state, tab.id, { sql: $event })"
-          @running="setRunning(tab.id, $event)"
-          @schema-changed="emit('schemaChanged')"
-        />
-      </div>
-    </template>
+    <div class="body">
+      <template v-for="tab in state.tabs" :key="tab.id">
+        <div
+          v-if="visited.has(tab.id)"
+          v-show="tab.id === state.activeId"
+          :id="`panel-${tab.id}`"
+          class="content"
+          role="tabpanel"
+          :aria-label="tab.title"
+        >
+          <QueryPanel
+            :connection-id="connectionId"
+            :session-id="tab.id"
+            :sql="tab.sql"
+            :schemas="schemas"
+            :active="tab.id === state.activeId"
+            :record="record"
+            @update:sql="state = updateTab(state, tab.id, { sql: $event })"
+            @running="setRunning(tab.id, $event)"
+            @schema-changed="emit('schemaChanged')"
+          />
+        </div>
+      </template>
+      <HistoryPanel
+        v-if="historyShown"
+        :entries="entries"
+        :error="historyError"
+        @open="state = openSql(state, $event)"
+        @clear="clear"
+        @close="historyShown = false"
+      />
+    </div>
     <ConfirmDialog :style="{ maxWidth: '28rem' }" />
   </div>
 </template>
@@ -221,5 +249,7 @@ onBeforeUnmount(() => window.removeEventListener('keydown', onShortcut, true));
 .close { display: grid; flex-shrink: 0; place-items: center; width: 1.3rem; height: 1.3rem; padding: 0; border: 0; border-radius: var(--p-border-radius-sm); background: none; color: inherit; cursor: pointer; opacity: 0.5; }
 .close:hover { background: var(--p-content-border-color); opacity: 1; }
 .close .pi { font-size: 0.65rem; }
-.content { flex: 1; min-height: 0; }
+.history-toggle { margin-left: auto; }
+.body { display: flex; flex: 1; min-height: 0; }
+.content { flex: 1; min-width: 0; }
 </style>

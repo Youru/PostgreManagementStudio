@@ -35,7 +35,7 @@ pub enum CoreError {
     Database(String),
     #[error("password storage error: {0}")]
     SecretStore(#[from] keyring::Error),
-    #[error("could not access the connections file: {0}")]
+    #[error("could not access the application files: {0}")]
     Storage(#[from] std::io::Error),
     #[error("the connections file is not valid: {0}")]
     CorruptStorage(#[from] serde_json::Error),

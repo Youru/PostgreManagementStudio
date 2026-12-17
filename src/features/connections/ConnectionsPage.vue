@@ -76,7 +76,7 @@ function requestRemove(profile: ConnectionProfile) {
   confirm.require({
     header: 'Supprimer la connexion',
     defaultFocus: 'reject',
-    message: `Supprimer « ${profile.settings.name} » et son mot de passe ? La base de données n'est pas modifiée.`,
+    message: `Supprimer « ${profile.settings.name} », son mot de passe et son historique ? La base de données n'est pas modifiée.`,
     acceptProps: { label: 'Supprimer', severity: 'danger' },
     rejectProps: { label: 'Annuler', severity: 'secondary' },
     accept: () => remove(profile),

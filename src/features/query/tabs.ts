@@ -25,9 +25,15 @@ export function initialState(sql = ''): TabsState {
   return { tabs: [tab], activeId: tab.id, closed: [] };
 }
 
-export function addTab(state: TabsState): TabsState {
-  const tab = newTab(state.tabs);
+export function addTab(state: TabsState, sql = ''): TabsState {
+  const tab = newTab(state.tabs, sql);
   return { ...state, tabs: [...state.tabs, tab], activeId: tab.id };
+}
+
+/** Shows a text in a new tab, or in the active one when it is empty. */
+export function openSql(state: TabsState, sql: string): TabsState {
+  const active = state.tabs.find((tab) => tab.id === state.activeId);
+  return active?.sql.trim() ? addTab(state, sql) : updateTab(state, state.activeId, { sql });
 }
 
 /** Activates the neighbour of the closed tab; closing the last one leaves an empty tab. */

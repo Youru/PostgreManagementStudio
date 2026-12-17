@@ -6,10 +6,17 @@ import SplitterPanel from 'primevue/splitterpanel';
 import { locate, SqlEditor, statementsToRun, type Problem } from '@/features/sql-editor';
 import type { Schema } from '@/shared/api/bindings';
 import { describeError } from '@/shared/api/errorMessages';
-import { useQueryRunner } from '../useQueryRunner';
+import { useQueryRunner, type Execution } from '../useQueryRunner';
 import ResultsPanel from './ResultsPanel.vue';
 
-const props = defineProps<{ connectionId: string; sessionId: string; schemas: Schema[]; active: boolean }>();
+const props = defineProps<{
+  connectionId: string;
+  sessionId: string;
+  schemas: Schema[];
+  active: boolean;
+  /** Not an event: a query cancelled by closing the panel ends once it is gone. */
+  record: (execution: Execution) => void;
+}>();
 const emit = defineEmits<{ running: [value: boolean]; schemaChanged: [] }>();
 const sql = defineModel<string>('sql', { required: true });
 
@@ -18,6 +25,7 @@ const problem = shallowRef<Problem | null>(null);
 const { outcomes, running, cancelling, cancelError, reconnected, run, cancel, dispose } = useQueryRunner(
   props.connectionId,
   props.sessionId,
+  props.record,
 );
 
 watch(running, (value) => emit('running', value));

@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { addTab, closeTab, initialState, parseState, reopenTab, shiftActive, updateTab, type TabsState } from './tabs';
+import { addTab, closeTab, initialState, openSql, parseState, reopenTab, shiftActive, updateTab, type TabsState } from './tabs';
 
 const tab = (id: string, sql = `select '${id}'`) => ({ id, title: id, sql });
 const state = (activeId: string): TabsState => ({ tabs: [tab('a'), tab('b'), tab('c')], activeId, closed: [] });
@@ -20,6 +20,15 @@ describe('tabs', () => {
     ['a', 'c', 'c'],
   ])('closing %s while %s is active activates %s', (closed, active, expected) => {
     expect(closeTab(state(active), closed).activeId).toBe(expected);
+  });
+
+  it('opens a text without replacing another one', () => {
+    const first = openSql(initialState(), 'select 1');
+    const second = openSql(first, 'select 2');
+
+    expect(first.tabs.map((t) => t.sql)).toEqual(['select 1']);
+    expect(second.tabs.map((t) => t.sql)).toEqual(['select 1', 'select 2']);
+    expect(second.activeId).toBe(second.tabs[1]?.id);
   });
 
   it('closing the last tab leaves an empty one', () => {

@@ -64,6 +64,13 @@ onMounted(() => {
     },
   });
   watch(() => props.problem, showProblem);
+  // Text put there by the application; an edit, so that it can be undone.
+  watch(sql, (text) => {
+    if (text === model.getValue()) return;
+    editor.executeEdits('replace', [{ range: model.getFullModelRange(), text }]);
+    editor.setPosition({ lineNumber: 1, column: 1 });
+    editor.focus();
+  });
   watch(
     () => props.active,
     async (active) => {

@@ -8,11 +8,23 @@ export type Outcome = { statement: Statement } & (
   | { error: AppError; result?: undefined }
 );
 
+/** A statement that ended, one way or the other. */
+export interface Execution {
+  outcome: Outcome;
+  startedAt: Date;
+  elapsedMs: number;
+}
+
 /**
  * Runs statements one after the other, stopping at the first failure. They share a session
- * of their own, opened when first needed.
+ * of their own, opened when first needed. `onEnd` is called after each of them, even when
+ * disposed in the meantime.
  */
-export function useQueryRunner(connectionId: string, sessionId: string) {
+export function useQueryRunner(
+  connectionId: string,
+  sessionId: string,
+  onEnd: (execution: Execution) => void = () => {},
+) {
   // Shallow: results can hold thousands of rows and are never modified.
   const outcomes = shallowRef<Outcome[]>([]);
   const running = ref(false);
@@ -58,16 +70,21 @@ export function useQueryRunner(connectionId: string, sessionId: string) {
     cancelError.value = null;
     reconnected.value = false;
     outcomes.value = [];
+    let startedAt = new Date();
+    const end = (outcome: Outcome) => {
+      outcomes.value = [...outcomes.value, outcome];
+      onEnd({ outcome, startedAt, elapsedMs: Date.now() - startedAt.getTime() });
+    };
     try {
       for (const [index, statement] of statements.entries()) {
-        const result = await execute(statement, index === 0);
-        outcomes.value = [...outcomes.value, { statement, result }];
+        startedAt = new Date();
+        end({ statement, result: await execute(statement, index === 0) });
         // The statement may have ended just before being cancelled.
         if (cancelling.value) return;
       }
     } catch (e) {
       const statement = statements[outcomes.value.length]!;
-      outcomes.value = [...outcomes.value, { statement, error: toAppError(e) }];
+      end({ statement, error: toAppError(e) });
     } finally {
       running.value = false;
       cancelling.value = false;

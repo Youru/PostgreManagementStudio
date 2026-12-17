@@ -7,6 +7,7 @@ use pgv_core::{
 };
 use tauri::{AppHandle, Manager, State};
 
+use super::history::with_history;
 use crate::error::CommandError;
 
 /// Returns the saved connections.
@@ -24,9 +25,11 @@ pub async fn save_connection(
     with_store(app, move |store| store.save(draft)).await
 }
 
-/// Deletes a connection and its stored password.
+/// Deletes a connection, its stored password and its history.
 #[tauri::command]
 pub async fn delete_connection(app: AppHandle, id: ConnectionId) -> Result<(), CommandError> {
+    // First, so that a failure leaves a connection from which to try again.
+    with_history(app.clone(), move |history| history.clear(id)).await?;
     with_store(app, move |store| store.delete(id)).await
 }
 

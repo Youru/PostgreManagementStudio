@@ -48,7 +48,8 @@ describe('useQueryRunner', () => {
     let connect = (_: null) => {};
     runQuery.mockRejectedValue(failure('connection.closed'));
     openSession.mockReturnValueOnce(new Promise((resolve) => (connect = resolve)));
-    const runner = useQueryRunner('a1', 's1');
+    const onEnd = vi.fn();
+    const runner = useQueryRunner('a1', 's1', onEnd);
     const run = runner.run([statement('a')]);
     await vi.waitFor(() => expect(openSession).toHaveBeenCalled());
 
@@ -59,6 +60,7 @@ describe('useQueryRunner', () => {
     expect(closeSession).toHaveBeenCalledWith('s1');
     expect(runQuery).toHaveBeenCalledTimes(1);
     expect(runner.outcomes.value[0]?.error?.code).toBe('query.cancelled');
+    expect(onEnd).toHaveBeenCalledOnce();
   });
 
   it('never runs again a statement that may have run', async () => {
