@@ -20,6 +20,10 @@ export const commands = {
 	closeConnection: (id: ConnectionId, options?: InvokeOptions) => __TAURI_INVOKE<void>("close_connection", { id }, options),
 	/** Reads the schemas, relations and columns of an open connection. */
 	loadSchema: (id: ConnectionId, options?: InvokeOptions) => __TAURI_INVOKE<Schema_Serialize[]>("load_schema", { id }, options),
+	/** Runs one SQL statement on an open connection and returns its first rows. */
+	runQuery: (id: ConnectionId, sql: string, options?: InvokeOptions) => __TAURI_INVOKE<QueryResult>("run_query", { id, sql }, options),
+	/** Asks the server to stop the statement being run on a connection. */
+	cancelQuery: (id: ConnectionId, options?: InvokeOptions) => __TAURI_INVOKE<null>("cancel_query", { id }, options),
 };
 
 /** Built-in Tauri events */
@@ -67,10 +71,23 @@ export type Column = {
 	primaryKey: boolean,
 };
 
-/**  Error shape returned to the front-end: `{ code, message }`. */
-export type CommandError = {
+/**  Error shape returned to the front-end: `{ code, message, sql }`. */
+export type CommandError = CommandError_Serialize | CommandError_Deserialize;
+
+/**  Error shape returned to the front-end: `{ code, message, sql }`. */
+export type CommandError_Deserialize = {
 	code: string,
 	message: string,
+	/**  Set when the server refused a statement of the user. */
+	sql?: SqlError_Deserialize | null,
+};
+
+/**  Error shape returned to the front-end: `{ code, message, sql }`. */
+export type CommandError_Serialize = {
+	code: string,
+	message: string,
+	/**  Set when the server refused a statement of the user. */
+	sql: SqlError_Serialize | null,
 };
 
 /**  Form content: a new connection (`id` is `None`) or changes to a saved one. */
@@ -124,6 +141,19 @@ export type Password = string;
 /**  What to do with the stored password. */
 export type PasswordChange = { kind: "keep" } | { kind: "set"; value: Password } | { kind: "clear" };
 
+/**  Outcome of one statement. */
+export type QueryResult = {
+	/**  Empty when the statement returns no rows, such as an `UPDATE`. */
+	columns: ResultColumn[],
+	/**  Values as PostgreSQL prints them; `None` is `NULL`. */
+	rows: ((string | null)[])[],
+	/**  True when there were more rows than returned. */
+	truncated: boolean,
+	/**  Rows returned or changed, as reported by the server. */
+	rowCount: number,
+	elapsedMs: number,
+};
+
 /**  Anything that can be queried like a table. */
 export type Relation = {
 	name: string,
@@ -134,6 +164,12 @@ export type Relation = {
 };
 
 export type RelationKind = "table" | "partitioned-table" | "foreign-table" | "view" | "materialized-view";
+
+export type ResultColumn = {
+	name: string,
+	/**  Short name of the type, for example `int4` or `text[]`. */
+	dataType: string,
+};
 
 /**  A schema and its relations, sorted by name. */
 export type Schema = Schema_Serialize | Schema_Deserialize;
@@ -159,6 +195,29 @@ export type ServerInfo = {
 	version: string,
 	/**  Time needed to connect and run one query. */
 	elapsedMs: number,
+};
+
+/**  What the server says about a statement it refused. */
+export type SqlError = SqlError_Serialize | SqlError_Deserialize;
+
+/**  What the server says about a statement it refused. */
+export type SqlError_Deserialize = {
+	sqlState: string,
+	message: string,
+	detail?: string | null,
+	hint?: string | null,
+	/**  Character of the statement the error points to, starting at 1. */
+	position?: number | null,
+};
+
+/**  What the server says about a statement it refused. */
+export type SqlError_Serialize = {
+	sqlState: string,
+	message: string,
+	detail: string | null,
+	hint: string | null,
+	/**  Character of the statement the error points to, starting at 1. */
+	position: number | null,
 };
 
 /**  Encryption policy, with the same meaning as libpq's `sslmode`. */

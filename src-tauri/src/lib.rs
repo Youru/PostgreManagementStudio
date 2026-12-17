@@ -39,6 +39,8 @@ fn ipc() -> Builder<tauri::Wry> {
             commands::connection::open_connection,
             commands::connection::close_connection,
             commands::schema::load_schema,
+            commands::query::run_query,
+            commands::query::cancel_query,
         ])
 }
 

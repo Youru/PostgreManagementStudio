@@ -40,11 +40,12 @@ pub async fn test_connection(
     })
 }
 
-/// Opens a connection that stays usable until the returned client is dropped.
+/// Opens a connection that stays usable until the returned client is dropped. The connector
+/// is needed to cancel queries, which takes a connection of its own.
 pub(super) async fn open(
     settings: ConnectionSettings,
     password: Option<&Password>,
-) -> Result<Client, CoreError> {
+) -> Result<(Client, MakeTlsConnector), CoreError> {
     let settings = settings.normalized()?;
     tokio::time::timeout(CONNECT_TIMEOUT, connect(&settings, password))
         .await
@@ -55,7 +56,7 @@ async fn read_version(
     settings: &ConnectionSettings,
     password: Option<&Password>,
 ) -> Result<String, CoreError> {
-    let client = connect(settings, password).await?;
+    let (client, _) = connect(settings, password).await?;
     let row = client
         .query_one("SELECT current_setting('server_version')", &[])
         .await?;
@@ -65,7 +66,7 @@ async fn read_version(
 async fn connect(
     settings: &ConnectionSettings,
     password: Option<&Password>,
-) -> Result<Client, CoreError> {
+) -> Result<(Client, MakeTlsConnector), CoreError> {
     let mut config = Config::new();
     config
         .host(&settings.host)
@@ -90,12 +91,14 @@ async fn connect(
         .build()
         .map_err(|e| CoreError::Tls(e.to_string()))?;
 
-    let (client, connection) = config.connect(MakeTlsConnector::new(tls)).await?;
+    let tls = MakeTlsConnector::new(tls);
+
+    let (client, connection) = config.connect(tls.clone()).await?;
     // The task ends by itself once the client is dropped.
     tokio::spawn(async move {
         if let Err(e) = connection.await {
             tracing::warn!("connection closed with an error: {e}");
         }
     });
-    Ok(client)
+    Ok((client, tls))
 }

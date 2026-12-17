@@ -2,7 +2,7 @@ use std::{error::Error as _, io};
 
 use tokio_postgres::error::SqlState;
 
-use crate::connection::ConnectionId;
+use crate::{connection::ConnectionId, query::SqlError};
 
 /// Errors produced by the core crate.
 #[derive(Debug, thiserror::Error)]
@@ -23,6 +23,14 @@ pub enum CoreError {
     Tls(String),
     #[error("the connection is closed")]
     ConnectionClosed,
+    #[error("{}", .0.message)]
+    Query(Box<SqlError>),
+    #[error("{0}")]
+    QueryCancelled(String),
+    #[error("the connection was lost while the query was running")]
+    QueryInterrupted,
+    #[error("COPY FROM STDIN and COPY TO STDOUT are not supported")]
+    UnsupportedCopy,
     #[error("database error: {0}")]
     Database(String),
     #[error("password storage error: {0}")]
@@ -46,6 +54,10 @@ impl CoreError {
             Self::UnknownDatabase(_) => "connection.unknown_database",
             Self::Tls(_) => "connection.tls",
             Self::ConnectionClosed => "connection.closed",
+            Self::Query(_) => "query.failed",
+            Self::QueryCancelled(_) => "query.cancelled",
+            Self::QueryInterrupted => "query.interrupted",
+            Self::UnsupportedCopy => "query.unsupported_copy",
             Self::Database(_) => "database.error",
             Self::SecretStore(_) => "secrets.error",
             Self::Storage(_) => "storage.error",

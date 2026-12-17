@@ -1,11 +1,11 @@
 <script setup lang="ts">
-import { onMounted } from 'vue';
+import { onMounted, useTemplateRef } from 'vue';
 import Button from 'primevue/button';
 import Message from 'primevue/message';
 import ProgressSpinner from 'primevue/progressspinner';
 import Splitter from 'primevue/splitter';
 import SplitterPanel from 'primevue/splitterpanel';
-import { SqlEditor, useDraft } from '@/features/sql-editor';
+import { QueryPanel } from '@/features/query';
 import { commands, type ConnectionProfile } from '@/shared/api/bindings';
 import { call } from '@/shared/api/call';
 import { describeError } from '@/shared/api/errorMessages';
@@ -16,11 +16,13 @@ const props = defineProps<{ profile: ConnectionProfile }>();
 const emit = defineEmits<{ disconnected: [] }>();
 
 const { schemas, loading, error, load } = useSchema(props.profile.id);
-const draft = useDraft(props.profile.id);
+const query = useTemplateRef('query');
 
 onMounted(load);
 
 async function disconnect() {
+  // Otherwise the server would go on with the query.
+  await query.value?.cancel();
   try {
     await call(commands.closeConnection(props.profile.id));
   } finally {
@@ -45,6 +47,7 @@ async function disconnect() {
           aria-label="Actualiser"
           title="Actualiser"
           :loading="loading"
+          :disabled="query?.running"
           @click="load"
         />
         <Button
@@ -66,7 +69,7 @@ async function disconnect() {
       <ProgressSpinner v-else-if="loading" class="spinner" aria-label="Chargement de la structure" />
     </SplitterPanel>
     <SplitterPanel :size="75" class="content">
-      <SqlEditor v-model="draft" :schemas="schemas" />
+      <QueryPanel ref="query" :connection-id="profile.id" :schemas="schemas" @schema-changed="load" />
     </SplitterPanel>
   </Splitter>
 </template>

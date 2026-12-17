@@ -1,11 +1,13 @@
 <script setup lang="ts">
-import { computed, onBeforeUnmount, onMounted, useTemplateRef } from 'vue';
+import { computed, onBeforeUnmount, onMounted, useTemplateRef, watch } from 'vue';
 import type { Schema } from '@/shared/api/bindings';
+import type { Problem, TextRange } from '..';
 import { Catalog } from '../completion/catalog';
 import { provideCompletion } from '../completionProvider';
 import { monaco } from '../monaco';
 
-const props = defineProps<{ schemas: Schema[] }>();
+const props = defineProps<{ schemas: Schema[]; problem: Problem | null }>();
+const emit = defineEmits<{ select: [selection: TextRange]; run: [] }>();
 const sql = defineModel<string>({ required: true });
 
 const host = useTemplateRef('host');
@@ -35,7 +37,33 @@ onMounted(() => {
     acceptSuggestionOnCommitCharacter: false,
     suggest: { showStatusBar: false },
   });
-  model.onDidChangeContent(() => (sql.value = model.getValue()));
+  const showProblem = (problem: Problem | null) => {
+    const marker = (found: Problem) => ({
+      ...monaco.Range.fromPositions(model.getPositionAt(found.start), model.getPositionAt(found.end)),
+      message: found.message,
+      severity: monaco.MarkerSeverity.Error,
+    });
+    monaco.editor.setModelMarkers(model, 'postgresql', problem ? [marker(problem)] : []);
+  };
+  model.onDidChangeContent(() => {
+    sql.value = model.getValue();
+    showProblem(null);
+  });
+  editor.onDidChangeCursorSelection(({ selection }) => {
+    const start = model.getOffsetAt(selection.getStartPosition());
+    emit('select', { start, end: model.getOffsetAt(selection.getEndPosition()) });
+  });
+  editor.addAction({
+    id: 'run-query',
+    label: 'Exécuter la requête',
+    keybindings: [monaco.KeyMod.CtrlCmd | monaco.KeyCode.Enter],
+    contextMenuGroupId: 'navigation',
+    run: () => {
+      editor.trigger('run-query', 'hideSuggestWidget', null);
+      emit('run');
+    },
+  });
+  watch(() => props.problem, showProblem);
   disposables.push(provideCompletion(model, () => catalog.value), editor, model);
   editor.focus();
 });
