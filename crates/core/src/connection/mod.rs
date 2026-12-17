@@ -3,6 +3,7 @@
 mod client;
 mod model;
 mod secrets;
+mod sessions;
 mod store;
 
 pub use client::{ServerInfo, test_connection};
@@ -11,4 +12,5 @@ pub use model::{
     SslMode,
 };
 pub use secrets::{KeyringSecretStore, SecretStore};
+pub use sessions::Sessions;
 pub use store::ConnectionStore;

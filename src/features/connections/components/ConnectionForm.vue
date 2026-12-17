@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { computed, ref, watch } from 'vue';
+import { computed, nextTick, ref, watch } from 'vue';
 import Button from 'primevue/button';
 import InputNumber from 'primevue/inputnumber';
 import InputText from 'primevue/inputtext';
@@ -8,12 +8,16 @@ import Password from 'primevue/password';
 import Select from 'primevue/select';
 import { commands, type ConnectionProfile, type ServerInfo, type SslMode } from '@/shared/api/bindings';
 import { call, toAppError, type AppError } from '@/shared/api/call';
+import { describeError } from '@/shared/api/errorMessages';
 import { toDraft, toFormState, validate } from '../connectionForm';
-import { describeError } from '../errorMessages';
 
 // The parent gives each profile its own key, so the form never has to switch profile.
 const props = defineProps<{ profile: ConnectionProfile | null }>();
-const emit = defineEmits<{ saved: [profile: ConnectionProfile]; remove: [profile: ConnectionProfile] }>();
+const emit = defineEmits<{
+  saved: [profile: ConnectionProfile];
+  connected: [profile: ConnectionProfile];
+  remove: [profile: ConnectionProfile];
+}>();
 const dirty = defineModel<boolean>('dirty', { required: true });
 
 const sslModes: { value: SslMode; label: string }[] = [
@@ -23,39 +27,54 @@ const sslModes: { value: SslMode; label: string }[] = [
   { value: 'verify-full', label: 'Obligatoire, certificat vérifié' },
 ];
 
-const form = ref(toFormState(props.profile));
+type Action = 'test' | 'save' | 'connect';
+
+// Follows the last save, so that saving again never creates a duplicate.
+const stored = ref(props.profile);
+const form = ref(toFormState(stored.value));
 const submitted = ref(false);
-const busy = ref<'test' | 'save' | null>(null);
+const busy = ref<Action | null>(null);
 const success = ref<ServerInfo | null>(null);
 const failure = ref<AppError | null>(null);
 
 const errors = computed(() => (submitted.value ? validate(form.value) : {}));
-const hasStoredPassword = computed(() => props.profile?.hasPassword === true && !form.value.forgetPassword);
+const hasStoredPassword = computed(() => stored.value?.hasPassword === true && !form.value.forgetPassword);
 
 watch(
   form,
   () => {
-    dirty.value = true;
+    dirty.value = JSON.stringify(form.value) !== JSON.stringify(toFormState(stored.value));
     success.value = null;
     failure.value = null;
   },
   { deep: true },
 );
 
-async function run(action: 'test' | 'save') {
+async function save(): Promise<ConnectionProfile> {
+  const saved = await call(commands.saveConnection(toDraft(form.value, stored.value?.id ?? null)));
+  stored.value = saved;
+  form.value = toFormState(saved);
+  // Lets the form watcher run before the caller shows its outcome.
+  await nextTick();
+  emit('saved', saved);
+  return saved;
+}
+
+async function run(action: Action) {
   submitted.value = true;
   if (busy.value || Object.keys(validate(form.value)).length > 0) return;
   busy.value = action;
   success.value = null;
   failure.value = null;
-  const draft = toDraft(form.value, props.profile?.id ?? null);
   try {
     if (action === 'test') {
-      success.value = await call(commands.testConnection(draft));
+      success.value = await call(commands.testConnection(toDraft(form.value, stored.value?.id ?? null)));
+    } else if (action === 'save') {
+      await save();
     } else {
-      const saved = await call(commands.saveConnection(draft));
-      dirty.value = false;
-      emit('saved', saved);
+      const profile = stored.value && !dirty.value ? stored.value : await save();
+      await call(commands.openConnection(profile.id));
+      emit('connected', profile);
     }
   } catch (e) {
     failure.value = toAppError(e);
@@ -63,10 +82,12 @@ async function run(action: 'test' | 'save') {
     busy.value = null;
   }
 }
+
+defineExpose({ connect: () => run('connect') });
 </script>
 
 <template>
-  <form novalidate @submit.prevent="run('save')">
+  <form novalidate @submit.prevent="run('connect')">
     <!-- Disabled while a command runs, so its result always matches what is displayed. -->
     <fieldset :disabled="busy !== null">
       <div class="field wide">
@@ -150,7 +171,21 @@ async function run(action: 'test' | 'save') {
     </div>
 
     <div class="actions">
-      <Button type="submit" label="Enregistrer" icon="pi pi-save" :loading="busy === 'save'" :disabled="busy !== null" />
+      <Button
+        type="submit"
+        :label="stored && !dirty ? 'Se connecter' : 'Enregistrer et se connecter'"
+        icon="pi pi-link"
+        :loading="busy === 'connect'"
+        :disabled="busy !== null"
+      />
+      <Button
+        label="Enregistrer"
+        icon="pi pi-save"
+        severity="secondary"
+        :loading="busy === 'save'"
+        :disabled="busy !== null"
+        @click="run('save')"
+      />
       <Button
         label="Tester"
         icon="pi pi-bolt"
@@ -160,14 +195,14 @@ async function run(action: 'test' | 'save') {
         @click="run('test')"
       />
       <Button
-        v-if="profile"
+        v-if="stored"
         label="Supprimer"
         icon="pi pi-trash"
         severity="danger"
         variant="text"
         class="remove"
         :disabled="busy !== null"
-        @click="emit('remove', profile)"
+        @click="emit('remove', stored)"
       />
     </div>
   </form>

@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { computed, onMounted, ref } from 'vue';
+import { computed, onMounted, ref, useTemplateRef } from 'vue';
 import Button from 'primevue/button';
 import ConfirmDialog from 'primevue/confirmdialog';
 import Message from 'primevue/message';
@@ -8,8 +8,10 @@ import { useConfirm } from 'primevue/useconfirm';
 import { useToast } from 'primevue/usetoast';
 import { commands, type ConnectionProfile } from '@/shared/api/bindings';
 import { call, toAppError, type AppError } from '@/shared/api/call';
+import { describeError } from '@/shared/api/errorMessages';
 import ConnectionForm from './components/ConnectionForm.vue';
-import { describeError } from './errorMessages';
+
+const emit = defineEmits<{ connected: [profile: ConnectionProfile] }>();
 
 const confirm = useConfirm();
 const toast = useToast();
@@ -21,6 +23,7 @@ const selectedId = ref<string | null>(null);
 const dirty = ref(false);
 // Changing this key remounts the form with fresh content.
 const formKey = ref(0);
+const form = useTemplateRef('form');
 
 const selected = computed(() => profiles.value.find((p) => p.id === selectedId.value) ?? null);
 
@@ -56,9 +59,15 @@ function requestOpen(id: string | null) {
   });
 }
 
-async function onSaved(profile: ConnectionProfile) {
-  await load();
-  open(profile.id);
+function onDoubleClick(profile: ConnectionProfile) {
+  // The first click selected the connection, unless unsaved changes are awaiting a decision.
+  if (profile.id === selectedId.value && !dirty.value) void form.value?.connect();
+}
+
+// The form already shows what was saved, so it is not remounted.
+function onSaved(profile: ConnectionProfile) {
+  selectedId.value = profile.id;
+  void load();
   toast.add({ severity: 'success', summary: 'Connexion enregistrée', detail: profile.settings.name, life: 3000 });
 }
 
@@ -111,6 +120,7 @@ async function remove(profile: ConnectionProfile) {
           class="item"
           :aria-current="profile.id === selectedId"
           @click="requestOpen(profile.id)"
+          @dblclick="onDoubleClick(profile)"
         >
           <span class="name">{{ profile.settings.name }}</span>
           <span class="target">{{ profile.settings.host }}:{{ profile.settings.port }}/{{ profile.settings.database }}</span>
@@ -121,9 +131,11 @@ async function remove(profile: ConnectionProfile) {
       <h1>{{ selected ? selected.settings.name : 'Nouvelle connexion' }}</h1>
       <ConnectionForm
         :key="formKey"
+        ref="form"
         v-model:dirty="dirty"
         :profile="selected"
         @saved="onSaved"
+        @connected="emit('connected', $event)"
         @remove="requestRemove"
       />
     </main>

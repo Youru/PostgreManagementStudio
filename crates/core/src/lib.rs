@@ -2,6 +2,7 @@
 
 pub mod connection;
 pub mod error;
+pub mod schema;
 
 pub use error::CoreError;
 

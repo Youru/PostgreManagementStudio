@@ -1,3 +1,7 @@
+use std::{error::Error as _, io};
+
+use tokio_postgres::error::SqlState;
+
 use crate::connection::ConnectionId;
 
 /// Errors produced by the core crate.
@@ -17,6 +21,8 @@ pub enum CoreError {
     UnknownDatabase(String),
     #[error("TLS error: {0}")]
     Tls(String),
+    #[error("the connection is closed")]
+    ConnectionClosed,
     #[error("database error: {0}")]
     Database(String),
     #[error("password storage error: {0}")]
@@ -39,10 +45,50 @@ impl CoreError {
             Self::AuthenticationFailed(_) => "connection.authentication_failed",
             Self::UnknownDatabase(_) => "connection.unknown_database",
             Self::Tls(_) => "connection.tls",
+            Self::ConnectionClosed => "connection.closed",
             Self::Database(_) => "database.error",
             Self::SecretStore(_) => "secrets.error",
             Self::Storage(_) => "storage.error",
             Self::CorruptStorage(_) => "storage.corrupt",
         }
+    }
+}
+
+impl From<tokio_postgres::Error> for CoreError {
+    fn from(error: tokio_postgres::Error) -> Self {
+        if let Some(db) = error.as_db_error() {
+            return from_db_error(db);
+        }
+        if error.is_closed() {
+            return Self::ConnectionClosed;
+        }
+        let Some(cause) = error.source() else {
+            return Self::Database(error.to_string());
+        };
+        let message = cause.to_string();
+        // tokio-postgres does not expose its error kinds, hence the two message checks.
+        if cause.is::<io::Error>() {
+            Self::Unreachable(message)
+        } else if message == "password missing" {
+            Self::AuthenticationFailed(message)
+        } else if cause.is::<native_tls::Error>() || message == "server does not support TLS" {
+            Self::Tls(message)
+        } else {
+            Self::Database(format!("{error}: {message}"))
+        }
+    }
+}
+
+fn from_db_error(error: &tokio_postgres::error::DbError) -> CoreError {
+    let message = error.message().to_owned();
+    let is = |code: &SqlState| error.code() == code;
+    if is(&SqlState::INVALID_PASSWORD) || is(&SqlState::INVALID_AUTHORIZATION_SPECIFICATION) {
+        CoreError::AuthenticationFailed(message)
+    } else if is(&SqlState::INVALID_CATALOG_NAME) {
+        CoreError::UnknownDatabase(message)
+    } else if is(&SqlState::ADMIN_SHUTDOWN) || is(&SqlState::CRASH_SHUTDOWN) {
+        CoreError::ConnectionClosed
+    } else {
+        CoreError::Database(message)
     }
 }

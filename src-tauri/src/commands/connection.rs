@@ -2,9 +2,10 @@ use pgv_core::{
     CoreError,
     connection::{
         self, ConnectionDraft, ConnectionId, ConnectionProfile, ConnectionStore, ServerInfo,
+        Sessions,
     },
 };
-use tauri::{AppHandle, Manager};
+use tauri::{AppHandle, Manager, State};
 
 use crate::error::CommandError;
 
@@ -38,6 +39,24 @@ pub async fn test_connection(
     let settings = draft.settings.clone();
     let password = with_store(app, move |store| store.resolve_password(&draft)).await?;
     Ok(connection::test_connection(settings, password.as_ref()).await?)
+}
+
+/// Opens a saved connection, replacing its previous session if there is one.
+#[tauri::command]
+pub async fn open_connection(
+    app: AppHandle,
+    sessions: State<'_, Sessions>,
+    id: ConnectionId,
+) -> Result<(), CommandError> {
+    let (settings, password) = with_store(app, move |store| store.credentials(id)).await?;
+    Ok(sessions.open(id, settings, password.as_ref()).await?)
+}
+
+/// Closes a connection; does nothing when it is not open.
+#[tauri::command]
+#[allow(clippy::needless_pass_by_value)] // Tauri passes the state by value
+pub fn close_connection(sessions: State<'_, Sessions>, id: ConnectionId) {
+    sessions.close(id);
 }
 
 // The store does file and keyring I/O, which must not block the async runtime.

@@ -1,7 +1,7 @@
 mod commands;
 mod error;
 
-use pgv_core::connection::{ConnectionStore, KeyringSecretStore};
+use pgv_core::connection::{ConnectionStore, KeyringSecretStore, Sessions};
 use tauri::Manager;
 use tauri_specta::{Builder, ErrorHandlingMode, collect_commands};
 
@@ -17,6 +17,7 @@ pub fn run() {
             let path = app.path().app_config_dir()?.join("connections.json");
             let secrets = KeyringSecretStore::new(app.config().identifier.clone());
             app.manage(ConnectionStore::new(path, Box::new(secrets)));
+            app.manage(Sessions::default());
             Ok(())
         })
         .run(tauri::generate_context!())
@@ -35,6 +36,9 @@ fn ipc() -> Builder<tauri::Wry> {
             commands::connection::save_connection,
             commands::connection::delete_connection,
             commands::connection::test_connection,
+            commands::connection::open_connection,
+            commands::connection::close_connection,
+            commands::schema::load_schema,
         ])
 }
 

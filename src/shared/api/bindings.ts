@@ -14,6 +14,12 @@ export const commands = {
 	deleteConnection: (id: ConnectionId, options?: InvokeOptions) => __TAURI_INVOKE<null>("delete_connection", { id }, options),
 	/** Tries to connect with the draft, without saving it. */
 	testConnection: (draft: ConnectionDraft_Deserialize, options?: InvokeOptions) => __TAURI_INVOKE<ServerInfo>("test_connection", { draft }, options),
+	/** Opens a saved connection, replacing its previous session if there is one. */
+	openConnection: (id: ConnectionId, options?: InvokeOptions) => __TAURI_INVOKE<null>("open_connection", { id }, options),
+	/** Closes a connection; does nothing when it is not open. */
+	closeConnection: (id: ConnectionId, options?: InvokeOptions) => __TAURI_INVOKE<void>("close_connection", { id }, options),
+	/** Reads the schemas, relations and columns of an open connection. */
+	loadSchema: (id: ConnectionId, options?: InvokeOptions) => __TAURI_INVOKE<Schema[]>("load_schema", { id }, options),
 };
 
 /** Built-in Tauri events */
@@ -53,6 +59,14 @@ export const tauriEvents = {
 };
 
 /* Types */
+export type Column = {
+	name: string,
+	/**  As written in SQL, for example `character varying(20)`. */
+	dataType: string,
+	nullable: boolean,
+	primaryKey: boolean,
+};
+
 /**  Error shape returned to the front-end: `{ code, message }`. */
 export type CommandError = {
 	code: string,
@@ -101,6 +115,22 @@ export type Password = string;
 
 /**  What to do with the stored password. */
 export type PasswordChange = { kind: "keep" } | { kind: "set"; value: Password } | { kind: "clear" };
+
+/**  Anything that can be queried like a table. */
+export type Relation = {
+	name: string,
+	kind: RelationKind,
+	/**  In declaration order. */
+	columns: Column[],
+};
+
+export type RelationKind = "table" | "partitioned-table" | "foreign-table" | "view" | "materialized-view";
+
+/**  A schema and its relations, sorted by name. */
+export type Schema = {
+	name: string,
+	relations: Relation[],
+};
 
 /**  What a successful connection test reports. */
 export type ServerInfo = {

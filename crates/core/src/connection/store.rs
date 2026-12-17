@@ -6,7 +6,8 @@ use std::{
 };
 
 use super::{
-    ConnectionDraft, ConnectionId, ConnectionProfile, Password, PasswordChange, SecretStore,
+    ConnectionDraft, ConnectionId, ConnectionProfile, ConnectionSettings, Password, PasswordChange,
+    SecretStore,
 };
 use crate::CoreError;
 
@@ -108,6 +109,26 @@ impl ConnectionStore {
         self.write(&profiles)
     }
 
+    /// Returns what is needed to open a saved connection.
+    ///
+    /// # Errors
+    /// Fails when the connection is unknown or its password cannot be read.
+    pub fn credentials(
+        &self,
+        id: ConnectionId,
+    ) -> Result<(ConnectionSettings, Option<Password>), CoreError> {
+        let _guard = self.lock();
+        let mut profiles = self.read()?;
+        let index = position(&profiles, id)?;
+        let profile = profiles.swap_remove(index);
+        let password = if profile.has_password {
+            self.secrets.get(id)?
+        } else {
+            None
+        };
+        Ok((profile.settings, password))
+    }
+
     /// Returns the password a draft would connect with.
     ///
     /// # Errors
@@ -115,15 +136,7 @@ impl ConnectionStore {
     pub fn resolve_password(&self, draft: &ConnectionDraft) -> Result<Option<Password>, CoreError> {
         match (&draft.password, draft.id) {
             (PasswordChange::Set(password), _) => Ok(Some(password.clone())),
-            (PasswordChange::Keep, Some(id)) => {
-                let _guard = self.lock();
-                let profiles = self.read()?;
-                if profiles[position(&profiles, id)?].has_password {
-                    self.secrets.get(id)
-                } else {
-                    Ok(None)
-                }
-            }
+            (PasswordChange::Keep, Some(id)) => Ok(self.credentials(id)?.1),
             (PasswordChange::Keep, None) | (PasswordChange::Clear, _) => Ok(None),
         }
     }
@@ -178,7 +191,7 @@ mod tests {
     use tempfile::TempDir;
 
     use super::*;
-    use crate::connection::{ConnectionSettings, SslMode};
+    use crate::connection::SslMode;
 
     #[derive(Clone, Default)]
     struct MemorySecrets(Arc<Mutex<HashMap<ConnectionId, Password>>>);

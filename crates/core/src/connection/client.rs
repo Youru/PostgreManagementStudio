@@ -1,14 +1,10 @@
-use std::{
-    error::Error as _,
-    io,
-    time::{Duration, Instant},
-};
+use std::time::{Duration, Instant};
 
 use native_tls::TlsConnector;
 use postgres_native_tls::MakeTlsConnector;
 use serde::Serialize;
 use specta::Type;
-use tokio_postgres::{Client, Config, config, error::SqlState};
+use tokio_postgres::{Client, Config, config};
 
 use super::{ConnectionSettings, Password, SslMode};
 use crate::CoreError;
@@ -44,16 +40,26 @@ pub async fn test_connection(
     })
 }
 
+/// Opens a connection that stays usable until the returned client is dropped.
+pub(super) async fn open(
+    settings: ConnectionSettings,
+    password: Option<&Password>,
+) -> Result<Client, CoreError> {
+    let settings = settings.normalized()?;
+    tokio::time::timeout(CONNECT_TIMEOUT, connect(&settings, password))
+        .await
+        .map_err(|_| CoreError::Timeout)?
+}
+
 async fn read_version(
     settings: &ConnectionSettings,
     password: Option<&Password>,
 ) -> Result<String, CoreError> {
     let client = connect(settings, password).await?;
-    client
+    let row = client
         .query_one("SELECT current_setting('server_version')", &[])
-        .await
-        .and_then(|row| row.try_get(0))
-        .map_err(|e| connect_error(&e))
+        .await?;
+    Ok(row.try_get(0)?)
 }
 
 async fn connect(
@@ -84,10 +90,7 @@ async fn connect(
         .build()
         .map_err(|e| CoreError::Tls(e.to_string()))?;
 
-    let (client, connection) = config
-        .connect(MakeTlsConnector::new(tls))
-        .await
-        .map_err(|e| connect_error(&e))?;
+    let (client, connection) = config.connect(MakeTlsConnector::new(tls)).await?;
     // The task ends by itself once the client is dropped.
     tokio::spawn(async move {
         if let Err(e) = connection.await {
@@ -95,34 +98,4 @@ async fn connect(
         }
     });
     Ok(client)
-}
-
-fn connect_error(error: &tokio_postgres::Error) -> CoreError {
-    if let Some(db) = error.as_db_error() {
-        let message = db.message().to_owned();
-        let code = db.code();
-        return if *code == SqlState::INVALID_PASSWORD
-            || *code == SqlState::INVALID_AUTHORIZATION_SPECIFICATION
-        {
-            CoreError::AuthenticationFailed(message)
-        } else if *code == SqlState::INVALID_CATALOG_NAME {
-            CoreError::UnknownDatabase(message)
-        } else {
-            CoreError::Database(message)
-        };
-    }
-    let Some(cause) = error.source() else {
-        return CoreError::Database(error.to_string());
-    };
-    let message = cause.to_string();
-    // tokio-postgres does not expose its error kinds, hence the two message checks.
-    if cause.is::<io::Error>() {
-        CoreError::Unreachable(message)
-    } else if message == "password missing" {
-        CoreError::AuthenticationFailed(message)
-    } else if cause.is::<native_tls::Error>() || message == "server does not support TLS" {
-        CoreError::Tls(message)
-    } else {
-        CoreError::Database(format!("{error}: {message}"))
-    }
 }

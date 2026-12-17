@@ -1,35 +1,16 @@
 //! Connectivity tests against a real PostgreSQL. They need Docker.
 #![allow(clippy::unwrap_used)]
 
+mod common;
+
 use pgv_core::connection::{ConnectionSettings, Password, SslMode, test_connection};
 use pretty_assertions::assert_eq;
-use testcontainers_modules::{
-    postgres::Postgres,
-    testcontainers::{ContainerAsync, ImageExt, runners::AsyncRunner},
-};
-
-async fn start() -> (ContainerAsync<Postgres>, ConnectionSettings) {
-    let container = Postgres::default()
-        .with_tag("17-alpine")
-        .start()
-        .await
-        .unwrap();
-    let settings = ConnectionSettings {
-        name: "test".into(),
-        host: container.get_host().await.unwrap().to_string(),
-        port: container.get_host_port_ipv4(5432).await.unwrap(),
-        database: "postgres".into(),
-        user: "postgres".into(),
-        ssl_mode: SslMode::Prefer,
-    };
-    (container, settings)
-}
 
 #[tokio::test]
 async fn test_connection_with_valid_settings_returns_version() {
-    let (_container, settings) = start().await;
+    let (_container, settings) = common::start().await;
 
-    let info = test_connection(settings, Some(&Password::new("postgres")))
+    let info = test_connection(settings, Some(&Password::new(common::PASSWORD)))
         .await
         .unwrap();
 
@@ -39,7 +20,7 @@ async fn test_connection_with_valid_settings_returns_version() {
 #[tokio::test]
 async fn test_connection_with_bad_settings_returns_specific_codes() {
     const AUTH: &str = "connection.authentication_failed";
-    let (_container, valid) = start().await;
+    let (_container, valid) = common::start().await;
     let unknown_database = ConnectionSettings {
         database: "nope".into(),
         ..valid.clone()
@@ -53,10 +34,10 @@ async fn test_connection_with_bad_settings_returns_specific_codes() {
         (valid, None, AUTH),
         (
             unknown_database,
-            Some("postgres"),
+            Some(common::PASSWORD),
             "connection.unknown_database",
         ),
-        (tls_required, Some("postgres"), "connection.tls"),
+        (tls_required, Some(common::PASSWORD), "connection.tls"),
     ];
 
     for (settings, password, expected) in cases {
