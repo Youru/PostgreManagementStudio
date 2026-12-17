@@ -73,7 +73,7 @@ async function run(action: Action) {
       await save();
     } else {
       const profile = stored.value && !dirty.value ? stored.value : await save();
-      await call(commands.openConnection(profile.id));
+      await call(commands.openSession(profile.id, profile.id));
       emit('connected', profile);
     }
   } catch (e) {

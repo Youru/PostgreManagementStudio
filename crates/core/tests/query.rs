@@ -10,7 +10,7 @@ use std::{
 
 use pgv_core::{
     CoreError,
-    connection::{ConnectionId, Password, Sessions},
+    connection::{Password, SessionId, Sessions},
     query::{self, QueryResult},
 };
 use pretty_assertions::assert_eq;
@@ -31,7 +31,7 @@ async fn run(client: &Client, sql: &str) -> QueryResult {
 async fn run_handles_results_limits_transactions_and_errors() {
     let (_container, settings) = common::start().await;
     let sessions = Arc::new(Sessions::default());
-    let id = ConnectionId::random();
+    let id = SessionId::random();
     let password = Password::new(common::PASSWORD);
     sessions.open(id, settings, Some(&password)).await.unwrap();
     let client = sessions.client(id).unwrap();
@@ -124,7 +124,7 @@ async fn locates_errors(client: &Client) {
     assert_eq!(run(client, "SELECT 1").await.rows.len(), 1);
 }
 
-async fn cancels(sessions: &Arc<Sessions>, id: ConnectionId, client: &Client) {
+async fn cancels(sessions: &Arc<Sessions>, id: SessionId, client: &Client) {
     let canceller = Arc::clone(sessions);
     let cancel = tokio::spawn(async move {
         tokio::time::sleep(Duration::from_millis(500)).await;
@@ -142,7 +142,7 @@ async fn cancels(sessions: &Arc<Sessions>, id: ConnectionId, client: &Client) {
 async fn run_tells_whether_a_lost_connection_may_have_run_the_statement() {
     let (container, settings) = common::start().await;
     let sessions = Sessions::default();
-    let id = ConnectionId::random();
+    let id = SessionId::random();
     let password = Password::new(common::PASSWORD);
     sessions.open(id, settings, Some(&password)).await.unwrap();
     let client = sessions.client(id).unwrap();

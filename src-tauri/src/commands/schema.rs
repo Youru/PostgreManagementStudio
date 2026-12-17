@@ -1,5 +1,5 @@
 use pgv_core::{
-    connection::{ConnectionId, Sessions},
+    connection::{SessionId, Sessions},
     schema::{self, Schema},
 };
 use tauri::State;
@@ -10,7 +10,7 @@ use crate::error::CommandError;
 #[tauri::command]
 pub async fn load_schema(
     sessions: State<'_, Sessions>,
-    id: ConnectionId,
+    id: SessionId,
 ) -> Result<Vec<Schema>, CommandError> {
     let client = sessions.client(id)?;
     Ok(schema::load(&client).await?)

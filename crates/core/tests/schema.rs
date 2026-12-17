@@ -4,7 +4,7 @@
 mod common;
 
 use pgv_core::{
-    connection::{ConnectionId, Password, Sessions},
+    connection::{Password, SessionId, Sessions},
     schema::{self, Column, ForeignKey, Relation, RelationKind},
 };
 use pretty_assertions::assert_eq;
@@ -22,7 +22,7 @@ fn column(name: &str, data_type: &str, nullable: bool, primary_key: bool) -> Col
 async fn load_returns_user_schemas_relations_and_columns() {
     let (_container, settings) = common::start().await;
     let sessions = Sessions::default();
-    let id = ConnectionId::random();
+    let id = SessionId::random();
     let password = Password::new(common::PASSWORD);
     sessions.open(id, settings, Some(&password)).await.unwrap();
     let client = sessions.client(id).unwrap();
@@ -106,7 +106,7 @@ async fn load_returns_user_schemas_relations_and_columns() {
 async fn client_after_close_or_lost_connection_is_closed() {
     let (container, settings) = common::start().await;
     let sessions = Sessions::default();
-    let (closed, lost) = (ConnectionId::random(), ConnectionId::random());
+    let (closed, lost) = (SessionId::random(), SessionId::random());
     let password = Password::new(common::PASSWORD);
     for id in [closed, lost] {
         let settings = settings.clone();

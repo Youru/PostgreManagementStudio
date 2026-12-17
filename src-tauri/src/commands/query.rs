@@ -1,5 +1,5 @@
 use pgv_core::{
-    connection::{ConnectionId, Sessions},
+    connection::{SessionId, Sessions},
     query::{self, QueryResult},
 };
 use tauri::State;
@@ -12,7 +12,7 @@ const MAX_ROWS: u32 = 10_000;
 #[tauri::command]
 pub async fn run_query(
     sessions: State<'_, Sessions>,
-    id: ConnectionId,
+    id: SessionId,
     sql: String,
 ) -> Result<QueryResult, CommandError> {
     let client = sessions.client(id)?;
@@ -23,7 +23,7 @@ pub async fn run_query(
 #[tauri::command]
 pub async fn cancel_query(
     sessions: State<'_, Sessions>,
-    id: ConnectionId,
+    id: SessionId,
 ) -> Result<(), CommandError> {
     Ok(sessions.cancel(id).await?)
 }

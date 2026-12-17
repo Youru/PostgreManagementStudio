@@ -12,5 +12,5 @@ pub use model::{
     SslMode,
 };
 pub use secrets::{KeyringSecretStore, SecretStore};
-pub use sessions::Sessions;
+pub use sessions::{SessionId, Sessions};
 pub use store::ConnectionStore;

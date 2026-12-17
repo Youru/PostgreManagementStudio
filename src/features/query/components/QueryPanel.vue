@@ -1,32 +1,39 @@
 <script setup lang="ts">
-import { computed, ref, shallowRef } from 'vue';
+import { computed, onBeforeUnmount, ref, shallowRef, watch } from 'vue';
 import Button from 'primevue/button';
 import Splitter from 'primevue/splitter';
 import SplitterPanel from 'primevue/splitterpanel';
-import { locate, SqlEditor, statementsToRun, useDraft, type Problem } from '@/features/sql-editor';
+import { locate, SqlEditor, statementsToRun, type Problem } from '@/features/sql-editor';
 import type { Schema } from '@/shared/api/bindings';
 import { describeError } from '@/shared/api/errorMessages';
-import ResultsPanel from './components/ResultsPanel.vue';
-import { useQueryRunner } from './useQueryRunner';
+import { useQueryRunner } from '../useQueryRunner';
+import ResultsPanel from './ResultsPanel.vue';
 
-const props = defineProps<{ connectionId: string; schemas: Schema[] }>();
-const emit = defineEmits<{ schemaChanged: [] }>();
+const props = defineProps<{ connectionId: string; sessionId: string; schemas: Schema[]; active: boolean }>();
+const emit = defineEmits<{ running: [value: boolean]; schemaChanged: [] }>();
+const sql = defineModel<string>('sql', { required: true });
 
-const draft = useDraft(props.connectionId);
 const selection = ref({ start: 0, end: 0 });
 const problem = shallowRef<Problem | null>(null);
-const { outcomes, running, cancelling, cancelError, reconnected, run, cancel } = useQueryRunner(props.connectionId);
+const { outcomes, running, cancelling, cancelError, reconnected, run, cancel, dispose } = useQueryRunner(
+  props.connectionId,
+  props.sessionId,
+);
 
-const empty = computed(() => draft.value.trim() === '');
+watch(running, (value) => emit('running', value));
+// Nothing is left to show an error in; a session that could not be closed is already lost.
+onBeforeUnmount(() => void dispose().catch(() => {}));
+
+const empty = computed(() => sql.value.trim() === '');
 
 async function execute() {
-  const statements = statementsToRun(draft.value, selection.value);
+  const statements = statementsToRun(sql.value, selection.value);
   if (running.value || statements.length === 0) return;
   problem.value = null;
   await run(statements);
   showProblem();
-  // ROLLBACK may undo what a previous CREATE had added to the tree.
-  const affecting = ['create', 'alter', 'drop', 'rollback'];
+  // The tree has its own session: it sees the changes of a transaction once committed.
+  const affecting = ['create', 'alter', 'drop', 'commit', 'end'];
   if (outcomes.value.some((o) => o.result && affecting.includes(o.statement.command))) emit('schemaChanged');
 }
 
@@ -34,11 +41,9 @@ function showProblem() {
   const { statement, error } = outcomes.value.at(-1) ?? {};
   if (!statement || !error?.sql?.position) return;
   // The text may have been edited while the query was running.
-  if (draft.value.slice(statement.start, statement.end) !== statement.text) return;
+  if (sql.value.slice(statement.start, statement.end) !== statement.text) return;
   problem.value = { ...locate(statement, error.sql.position), message: error.sql.message };
 }
-
-defineExpose({ running, cancel });
 </script>
 
 <template>
@@ -67,7 +72,8 @@ defineExpose({ running, cancel });
     <Splitter layout="vertical" class="split">
       <SplitterPanel :size="50" :min-size="10" class="part">
         <SqlEditor
-          v-model="draft"
+          v-model="sql"
+          :active="active"
           :schemas="schemas"
           :problem="problem"
           @select="selection = $event"

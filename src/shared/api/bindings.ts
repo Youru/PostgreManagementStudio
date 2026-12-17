@@ -14,16 +14,16 @@ export const commands = {
 	deleteConnection: (id: ConnectionId, options?: InvokeOptions) => __TAURI_INVOKE<null>("delete_connection", { id }, options),
 	/** Tries to connect with the draft, without saving it. */
 	testConnection: (draft: ConnectionDraft_Deserialize, options?: InvokeOptions) => __TAURI_INVOKE<ServerInfo>("test_connection", { draft }, options),
-	/** Opens a saved connection, replacing its previous session if there is one. */
-	openConnection: (id: ConnectionId, options?: InvokeOptions) => __TAURI_INVOKE<null>("open_connection", { id }, options),
-	/** Closes a connection; does nothing when it is not open. */
-	closeConnection: (id: ConnectionId, options?: InvokeOptions) => __TAURI_INVOKE<void>("close_connection", { id }, options),
+	/** Opens a session on a saved connection, replacing the one with the same identifier. */
+	openSession: (id: SessionId, connection: ConnectionId, options?: InvokeOptions) => __TAURI_INVOKE<null>("open_session", { id, connection }, options),
+	/** Closes a session; does nothing when it is not open. */
+	closeSession: (id: SessionId, options?: InvokeOptions) => __TAURI_INVOKE<void>("close_session", { id }, options),
 	/** Reads the schemas, relations and columns of an open connection. */
-	loadSchema: (id: ConnectionId, options?: InvokeOptions) => __TAURI_INVOKE<Schema_Serialize[]>("load_schema", { id }, options),
+	loadSchema: (id: SessionId, options?: InvokeOptions) => __TAURI_INVOKE<Schema_Serialize[]>("load_schema", { id }, options),
 	/** Runs one SQL statement on an open connection and returns its first rows. */
-	runQuery: (id: ConnectionId, sql: string, options?: InvokeOptions) => __TAURI_INVOKE<QueryResult>("run_query", { id, sql }, options),
+	runQuery: (id: SessionId, sql: string, options?: InvokeOptions) => __TAURI_INVOKE<QueryResult>("run_query", { id, sql }, options),
 	/** Asks the server to stop the statement being run on a connection. */
-	cancelQuery: (id: ConnectionId, options?: InvokeOptions) => __TAURI_INVOKE<null>("cancel_query", { id }, options),
+	cancelQuery: (id: SessionId, options?: InvokeOptions) => __TAURI_INVOKE<null>("cancel_query", { id }, options),
 };
 
 /** Built-in Tauri events */
@@ -196,6 +196,12 @@ export type ServerInfo = {
 	/**  Time needed to connect and run one query. */
 	elapsedMs: number,
 };
+
+/**
+ *  Identifier of an open session, chosen by the caller. A saved connection can have several
+ *  sessions, so that a long query or a transaction does not get in the way of the others.
+ */
+export type SessionId = string;
 
 /**  What the server says about a statement it refused. */
 export type SqlError = SqlError_Serialize | SqlError_Deserialize;

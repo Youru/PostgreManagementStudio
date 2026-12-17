@@ -2,7 +2,7 @@ use pgv_core::{
     CoreError,
     connection::{
         self, ConnectionDraft, ConnectionId, ConnectionProfile, ConnectionStore, ServerInfo,
-        Sessions,
+        SessionId, Sessions,
     },
 };
 use tauri::{AppHandle, Manager, State};
@@ -41,21 +41,22 @@ pub async fn test_connection(
     Ok(connection::test_connection(settings, password.as_ref()).await?)
 }
 
-/// Opens a saved connection, replacing its previous session if there is one.
+/// Opens a session on a saved connection, replacing the one with the same identifier.
 #[tauri::command]
-pub async fn open_connection(
+pub async fn open_session(
     app: AppHandle,
     sessions: State<'_, Sessions>,
-    id: ConnectionId,
+    id: SessionId,
+    connection: ConnectionId,
 ) -> Result<(), CommandError> {
-    let (settings, password) = with_store(app, move |store| store.credentials(id)).await?;
+    let (settings, password) = with_store(app, move |store| store.credentials(connection)).await?;
     Ok(sessions.open(id, settings, password.as_ref()).await?)
 }
 
-/// Closes a connection; does nothing when it is not open.
+/// Closes a session; does nothing when it is not open.
 #[tauri::command]
 #[allow(clippy::needless_pass_by_value)] // Tauri passes the state by value
-pub fn close_connection(sessions: State<'_, Sessions>, id: ConnectionId) {
+pub fn close_session(sessions: State<'_, Sessions>, id: SessionId) {
     sessions.close(id);
 }
 

@@ -1,0 +1,68 @@
+import { describe, expect, it } from 'vitest';
+import { addTab, closeTab, initialState, parseState, reopenTab, shiftActive, updateTab, type TabsState } from './tabs';
+
+const tab = (id: string, sql = `select '${id}'`) => ({ id, title: id, sql });
+const state = (activeId: string): TabsState => ({ tabs: [tab('a'), tab('b'), tab('c')], activeId, closed: [] });
+const ids = (s: TabsState) => s.tabs.map((t) => t.id);
+
+describe('tabs', () => {
+  it('numbers new tabs after the existing ones and activates them', () => {
+    const renamed = updateTab(initialState(), initialState().activeId, {});
+    const result = addTab(addTab(renamed));
+
+    expect(result.tabs.map((t) => t.title)).toEqual(['Requête 1', 'Requête 2', 'Requête 3']);
+    expect(result.activeId).toBe(result.tabs[2]?.id);
+  });
+
+  it.each([
+    ['b', 'b', 'c'],
+    ['c', 'c', 'b'],
+    ['a', 'c', 'c'],
+  ])('closing %s while %s is active activates %s', (closed, active, expected) => {
+    expect(closeTab(state(active), closed).activeId).toBe(expected);
+  });
+
+  it('closing the last tab leaves an empty one', () => {
+    const single: TabsState = { tabs: [tab('a')], activeId: 'a', closed: [] };
+
+    const result = closeTab(single, 'a');
+
+    expect(result.tabs).toMatchObject([{ title: 'Requête 1', sql: '' }]);
+    expect(result.activeId).toBe(result.tabs[0]?.id);
+  });
+
+  it('brings closed tabs back, the last one first', () => {
+    const result = reopenTab(closeTab(closeTab(state('a'), 'a'), 'b'));
+
+    expect(ids(result)).toEqual(['c', 'b']);
+    expect(result.activeId).toBe('b');
+    expect(ids(reopenTab(reopenTab(result)))).toEqual(['c', 'b', 'a']);
+  });
+
+  it('forgets closed tabs that were empty', () => {
+    const result = closeTab(updateTab(state('a'), 'a', { sql: ' ' }), 'a');
+
+    expect(result.closed).toEqual([]);
+  });
+
+  it('goes round when shifting', () => {
+    expect(shiftActive(state('c'), 1).activeId).toBe('a');
+    expect(shiftActive(state('a'), -1).activeId).toBe('c');
+  });
+});
+
+describe('parseState', () => {
+  it('reads back what was stored', () => {
+    expect(parseState(JSON.stringify(state('b')))).toEqual(state('b'));
+  });
+
+  it('repairs an unknown active tab and drops invalid ones', () => {
+    const stored = { tabs: [{ id: 1 }, tab('a')], activeId: 'gone', closed: 'x' };
+
+    expect(parseState(JSON.stringify(stored))).toEqual({ tabs: [tab('a')], activeId: 'a', closed: [] });
+  });
+
+  it.each([null, '', '{', 'null', '{"tabs":[]}'])('gives up on %j', (json) => {
+    expect(parseState(json)).toBeNull();
+  });
+});

@@ -2,7 +2,10 @@ import { ref, shallowRef } from 'vue';
 import { commands, type Schema } from '@/shared/api/bindings';
 import { call, toAppError, type AppError } from '@/shared/api/call';
 
-/** Structure of an open connection, reopened when it was lost. */
+/**
+ * Structure of a connection, reopened when it was lost. It has its own session, whose
+ * identifier is the one of the connection: the queries of the tabs never delay it.
+ */
 export function useSchema(connectionId: string) {
   // Shallow: a schema can hold thousands of columns and is only ever replaced.
   const schemas = shallowRef<Schema[]>([]);
@@ -14,7 +17,7 @@ export function useSchema(connectionId: string) {
       return await call(commands.loadSchema(connectionId));
     } catch (e) {
       if (toAppError(e).code !== 'connection.closed') throw e;
-      await call(commands.openConnection(connectionId));
+      await call(commands.openSession(connectionId, connectionId));
       return await call(commands.loadSchema(connectionId));
     }
   }

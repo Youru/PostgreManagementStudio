@@ -6,7 +6,7 @@ import Message from 'primevue/message';
 import Toast from 'primevue/toast';
 import { useConfirm } from 'primevue/useconfirm';
 import { useToast } from 'primevue/usetoast';
-import { forgetDraft } from '@/features/sql-editor';
+import { forgetTabs } from '@/features/query';
 import { commands, type ConnectionProfile } from '@/shared/api/bindings';
 import { call, toAppError, type AppError } from '@/shared/api/call';
 import { describeError } from '@/shared/api/errorMessages';
@@ -86,7 +86,7 @@ function requestRemove(profile: ConnectionProfile) {
 async function remove(profile: ConnectionProfile) {
   try {
     await call(commands.deleteConnection(profile.id));
-    forgetDraft(profile.id);
+    forgetTabs(profile.id);
     open(null);
   } catch (e) {
     toast.add({ severity: 'error', summary: 'Suppression impossible', detail: describeError(toAppError(e)), life: 6000 });

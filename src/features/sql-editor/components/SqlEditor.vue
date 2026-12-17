@@ -1,12 +1,12 @@
 <script setup lang="ts">
-import { computed, onBeforeUnmount, onMounted, useTemplateRef, watch } from 'vue';
+import { computed, nextTick, onBeforeUnmount, onMounted, useTemplateRef, watch } from 'vue';
 import type { Schema } from '@/shared/api/bindings';
 import type { Problem, TextRange } from '..';
 import { Catalog } from '../completion/catalog';
 import { provideCompletion } from '../completionProvider';
 import { monaco } from '../monaco';
 
-const props = defineProps<{ schemas: Schema[]; problem: Problem | null }>();
+const props = defineProps<{ schemas: Schema[]; active: boolean; problem: Problem | null }>();
 const emit = defineEmits<{ select: [selection: TextRange]; run: [] }>();
 const sql = defineModel<string>({ required: true });
 
@@ -64,8 +64,17 @@ onMounted(() => {
     },
   });
   watch(() => props.problem, showProblem);
+  watch(
+    () => props.active,
+    async (active) => {
+      if (!active) return;
+      // The editor cannot take the focus until it is displayed.
+      await nextTick();
+      editor.focus();
+    },
+  );
   disposables.push(provideCompletion(model, () => catalog.value), editor, model);
-  editor.focus();
+  if (props.active) editor.focus();
 });
 
 onBeforeUnmount(() => {

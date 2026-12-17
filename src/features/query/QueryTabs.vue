@@ -1,0 +1,225 @@
+<script setup lang="ts">
+import { nextTick, onBeforeUnmount, onMounted, reactive, ref, useTemplateRef, watch } from 'vue';
+import Button from 'primevue/button';
+import ConfirmDialog from 'primevue/confirmdialog';
+import { useConfirm } from 'primevue/useconfirm';
+import type { Schema } from '@/shared/api/bindings';
+import QueryPanel from './components/QueryPanel.vue';
+import { addTab, closeTab, reopenTab, shiftActive, updateTab, type QueryTab } from './tabs';
+import { useTabs } from './useTabs';
+
+const props = defineProps<{ connectionId: string; schemas: Schema[] }>();
+const emit = defineEmits<{ schemaChanged: [] }>();
+
+const confirm = useConfirm();
+const state = useTabs(props.connectionId);
+const bar = useTemplateRef<HTMLElement>('bar');
+// Panels are created when first shown, then kept with their results and running queries.
+const visited = reactive(new Set<string>());
+const running = reactive(new Set<string>());
+const renaming = ref<{ id: string; title: string } | null>(null);
+
+watch(
+  () => state.value.activeId,
+  async (id) => {
+    visited.add(id);
+    await nextTick();
+    tabElement(id)?.scrollIntoView({ block: 'nearest', inline: 'nearest' });
+  },
+  { immediate: true },
+);
+
+const tabElement = (id: string) => bar.value?.querySelector<HTMLElement>(`[data-tab="${id}"]`);
+const add = () => (state.value = addTab(state.value));
+const reopen = () => (state.value = reopenTab(state.value));
+const activate = (id: string) => (state.value = { ...state.value, activeId: id });
+
+function close(id: string) {
+  state.value = closeTab(state.value, id);
+  visited.delete(id);
+  running.delete(id);
+}
+
+function requestClose(tab: QueryTab) {
+  if (!running.has(tab.id)) return close(tab.id);
+  confirm.require({
+    header: 'Requête en cours',
+    defaultFocus: 'reject',
+    message: `Fermer « ${tab.title} » et annuler sa requête en cours ?`,
+    acceptProps: { label: 'Fermer et annuler', severity: 'danger' },
+    rejectProps: { label: "Garder l'onglet", severity: 'secondary' },
+    accept: () => close(tab.id),
+  });
+}
+
+function setRunning(id: string, value: boolean) {
+  if (value) running.add(id);
+  else running.delete(id);
+}
+
+async function startRename(tab: QueryTab) {
+  renaming.value = { id: tab.id, title: tab.title };
+  await nextTick();
+  const input = bar.value?.querySelector('input');
+  input?.focus();
+  input?.select();
+}
+
+function endRename(save: boolean) {
+  const change = renaming.value;
+  if (!change) return;
+  renaming.value = null;
+  const title = change.title.trim();
+  if (save && title) state.value = updateTab(state.value, change.id, { title });
+  void nextTick(() => tabElement(change.id)?.focus());
+}
+
+function onTabKeydown(event: KeyboardEvent, tab: QueryTab, index: number) {
+  if (event.target !== event.currentTarget || event.ctrlKey || event.altKey || event.metaKey) return;
+  const { tabs } = state.value;
+  const focus = (at: number) => tabElement(tabs[(at + tabs.length) % tabs.length]!.id)?.focus();
+  const actions: Record<string, () => unknown> = {
+    ArrowLeft: () => focus(index - 1),
+    ArrowRight: () => focus(index + 1),
+    Home: () => focus(0),
+    End: () => focus(-1),
+    Enter: () => activate(tab.id),
+    ' ': () => activate(tab.id),
+    F2: () => startRename(tab),
+    Delete: () => requestClose(tab),
+  };
+  const action = actions[event.key];
+  if (!action) return;
+  event.preventDefault();
+  action();
+}
+
+function onShortcut(event: KeyboardEvent) {
+  if (!event.ctrlKey || event.altKey || event.metaKey) return;
+  if (document.querySelector('[role=dialog], [role=alertdialog]')) return;
+  const active = state.value.tabs.find((tab) => tab.id === state.value.activeId)!;
+  const key = `${event.shiftKey ? 'shift+' : ''}${event.key.toLowerCase()}`;
+  if (key === 't') add();
+  else if (key === 'shift+t') reopen();
+  else if (key === 'w') requestClose(active);
+  else if (key === 'tab') state.value = shiftActive(state.value, 1);
+  else if (key === 'shift+tab') state.value = shiftActive(state.value, -1);
+  else return;
+  event.preventDefault();
+  event.stopPropagation();
+}
+
+// Capturing, so that the editor does not handle these keys first.
+onMounted(() => window.addEventListener('keydown', onShortcut, true));
+onBeforeUnmount(() => window.removeEventListener('keydown', onShortcut, true));
+</script>
+
+<template>
+  <div class="query-tabs">
+    <div class="bar">
+      <div ref="bar" class="tabs" role="tablist" aria-label="Onglets de requêtes">
+        <div
+          v-for="(tab, index) in state.tabs"
+          :key="tab.id"
+          class="tab"
+          role="tab"
+          :data-tab="tab.id"
+          :aria-selected="tab.id === state.activeId"
+          :aria-controls="`panel-${tab.id}`"
+          :tabindex="tab.id === state.activeId ? 0 : -1"
+          :title="`${tab.title} (double-clic pour renommer)`"
+          @click="activate(tab.id)"
+          @dblclick="startRename(tab)"
+          @mousedown.middle.prevent
+          @auxclick.middle="requestClose(tab)"
+          @keydown="onTabKeydown($event, tab, index)"
+        >
+          <i v-if="running.has(tab.id)" class="pi pi-spin pi-spinner" role="img" aria-label="Requête en cours" />
+          <input
+            v-if="renaming?.id === tab.id"
+            v-model="renaming.title"
+            aria-label="Nom de l'onglet"
+            maxlength="60"
+            spellcheck="false"
+            @click.stop
+            @dblclick.stop
+            @keydown.enter="endRename(true)"
+            @keydown.esc="endRename(false)"
+            @blur="endRename(true)"
+          />
+          <span v-else class="title">{{ tab.title }}</span>
+          <button
+            type="button"
+            class="close"
+            tabindex="-1"
+            :aria-label="`Fermer ${tab.title}`"
+            title="Fermer (Ctrl+W)"
+            @click.stop="requestClose(tab)"
+            @dblclick.stop
+          >
+            <i class="pi pi-times" aria-hidden="true" />
+          </button>
+        </div>
+      </div>
+      <Button
+        icon="pi pi-plus"
+        variant="text"
+        size="small"
+        severity="secondary"
+        aria-label="Nouvel onglet"
+        title="Nouvel onglet (Ctrl+T)"
+        @click="add"
+      />
+      <Button
+        v-if="state.closed.length > 0"
+        icon="pi pi-undo"
+        variant="text"
+        size="small"
+        severity="secondary"
+        aria-label="Rouvrir l'onglet fermé"
+        title="Rouvrir l'onglet fermé (Ctrl+Maj+T)"
+        @click="reopen"
+      />
+    </div>
+    <template v-for="tab in state.tabs" :key="tab.id">
+      <div
+        v-if="visited.has(tab.id)"
+        v-show="tab.id === state.activeId"
+        :id="`panel-${tab.id}`"
+        class="content"
+        role="tabpanel"
+        :aria-label="tab.title"
+      >
+        <QueryPanel
+          :connection-id="connectionId"
+          :session-id="tab.id"
+          :sql="tab.sql"
+          :schemas="schemas"
+          :active="tab.id === state.activeId"
+          @update:sql="state = updateTab(state, tab.id, { sql: $event })"
+          @running="setRunning(tab.id, $event)"
+          @schema-changed="emit('schemaChanged')"
+        />
+      </div>
+    </template>
+    <ConfirmDialog :style="{ maxWidth: '28rem' }" />
+  </div>
+</template>
+
+<style scoped>
+.query-tabs { display: flex; flex-direction: column; width: 100%; height: 100%; }
+.bar { display: flex; flex-shrink: 0; align-items: center; border-bottom: 1px solid var(--p-content-border-color); background: var(--p-content-hover-background); }
+.bar > :deep(.p-button) { flex-shrink: 0; }
+.tabs { display: flex; min-width: 0; overflow-x: auto; scrollbar-width: thin; }
+.tab { display: flex; flex-shrink: 0; align-items: center; gap: 0.4rem; max-width: 14rem; padding: 0.45rem 0.4rem 0.45rem 0.8rem; border-right: 1px solid var(--p-content-border-color); border-bottom: 2px solid transparent; color: var(--p-text-muted-color); font-size: 0.85rem; cursor: pointer; user-select: none; }
+.tab:hover { color: var(--p-text-color); }
+.tab[aria-selected='true'] { border-bottom-color: var(--p-primary-color); background: var(--p-content-background); color: var(--p-text-color); }
+.tab:focus-visible { outline: 2px solid var(--p-primary-color); outline-offset: -2px; }
+.title { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.tab input { width: 9rem; padding: 0 0.2rem; border: 1px solid var(--p-primary-color); border-radius: 2px; outline: none; background: var(--p-content-background); color: inherit; font: inherit; }
+.pi-spinner { flex-shrink: 0; font-size: 0.75rem; }
+.close { display: grid; flex-shrink: 0; place-items: center; width: 1.3rem; height: 1.3rem; padding: 0; border: 0; border-radius: var(--p-border-radius-sm); background: none; color: inherit; cursor: pointer; opacity: 0.5; }
+.close:hover { background: var(--p-content-border-color); opacity: 1; }
+.close .pi { font-size: 0.65rem; }
+.content { flex: 1; min-height: 0; }
+</style>
