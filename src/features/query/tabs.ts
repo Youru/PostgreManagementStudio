@@ -5,6 +5,13 @@ export interface QueryTab {
   sql: string;
   /** Where its queries run; the database of the connection when missing. */
   database?: string;
+  /** Set for a tab showing the rows of a table rather than an editor. */
+  table?: TableTarget;
+}
+
+export interface TableTarget {
+  schema: string;
+  relation: string;
 }
 
 /** Always holds at least one tab, and `activeId` is the id of one of them. */
@@ -43,13 +50,23 @@ export function openSql(state: TabsState, sql: string, database?: string, same =
   return addTab(state, sql, database);
 }
 
+/** Shows the rows of a table, in the tab already showing them if any. */
+export function openTable(state: TabsState, table: TableTarget, database: string, databaseOf: (tab: QueryTab) => string): TabsState {
+  const same = state.tabs.find(
+    (tab) => tab.table?.schema === table.schema && tab.table.relation === table.relation && databaseOf(tab) === database,
+  );
+  if (same) return { ...state, activeId: same.id };
+  const tab: QueryTab = { id: crypto.randomUUID(), title: table.relation, sql: '', database, table: { ...table } };
+  return { ...state, tabs: [...state.tabs, tab], activeId: tab.id };
+}
+
 /** Activates the neighbour of the closed tab; closing the last one leaves an empty tab. */
 export function closeTab(state: TabsState, id: string): TabsState {
   const index = state.tabs.findIndex((tab) => tab.id === id);
   const tab = state.tabs[index];
   if (!tab) return state;
   // Nothing to bring back from an empty tab.
-  const closed = tab.sql.trim() ? [...state.closed, tab].slice(-MAX_CLOSED) : state.closed;
+  const closed = tab.sql.trim() || tab.table ? [...state.closed, tab].slice(-MAX_CLOSED) : state.closed;
   const tabs = state.tabs.filter((other) => other !== tab);
   const neighbour = tabs[index] ?? tabs.at(-1);
   if (!neighbour) return { ...initialState(), closed };
@@ -77,7 +94,14 @@ const isTab = (value: unknown): value is QueryTab =>
   typeof value === 'object' &&
   value !== null &&
   ['id', 'title', 'sql'].every((key) => typeof (value as Record<string, unknown>)[key] === 'string') &&
-  ['string', 'undefined'].includes(typeof (value as Record<string, unknown>).database);
+  ['string', 'undefined'].includes(typeof (value as Record<string, unknown>).database) &&
+  isTarget((value as Record<string, unknown>).table);
+
+const isTarget = (value: unknown) =>
+  value === undefined ||
+  (typeof value === 'object' &&
+    value !== null &&
+    ['schema', 'relation'].every((key) => typeof (value as Record<string, unknown>)[key] === 'string'));
 
 /** Reads what was stored; null when there is nothing usable. */
 export function parseState(json: string | null): TabsState | null {

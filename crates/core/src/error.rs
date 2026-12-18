@@ -39,6 +39,14 @@ pub enum CoreError {
     ImportFile(String),
     #[error("the script needs psql")]
     PsqlScript,
+    #[error("table not found: {0}")]
+    TableNotFound(String),
+    #[error("unknown or read-only column: {0}")]
+    UnknownColumn(String),
+    #[error("the rows of this relation cannot be changed")]
+    ReadOnlyTable,
+    #[error("a row was changed or deleted meanwhile")]
+    RowChanged,
     #[error("database error: {0}")]
     Database(String),
     #[error("password storage error: {0}")]
@@ -70,6 +78,10 @@ impl CoreError {
             Self::ExportFile(_) => "export.file",
             Self::ImportFile(_) => "import.file",
             Self::PsqlScript => "import.psql_script",
+            Self::TableNotFound(_) => "table.not_found",
+            Self::UnknownColumn(_) => "table.unknown_column",
+            Self::ReadOnlyTable => "table.read_only",
+            Self::RowChanged => "table.row_changed",
             Self::Database(_) => "database.error",
             Self::SecretStore(_) => "secrets.error",
             Self::Storage(_) => "storage.error",

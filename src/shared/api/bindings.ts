@@ -29,6 +29,10 @@ export const commands = {
 	runQuery: (id: SessionId, sql: string, options?: InvokeOptions) => __TAURI_INVOKE<QueryResult>("run_query", { id, sql }, options),
 	/** Asks the server to stop the statement being run on a connection. */
 	cancelQuery: (id: SessionId, options?: InvokeOptions) => __TAURI_INVOKE<null>("cancel_query", { id }, options),
+	/** Reads a page of rows of a table, filtered and sorted. */
+	readTable: (id: SessionId, query: TableQuery, options?: InvokeOptions) => __TAURI_INVOKE<TablePage>("read_table", { id, query }, options),
+	/** Saves changes to the rows of a table in one transaction; returns the rows changed. */
+	saveTable: (id: SessionId, table: TableRef, changes: TableChanges_Deserialize, options?: InvokeOptions) => __TAURI_INVOKE<number>("save_table", { id, table, changes }, options),
 	/** Writes every row of a query to a file, using a session of its own. */
 	exportQuery: (id: SessionId, sql: string, format: ExportFormat, path: string, options?: InvokeOptions) => __TAURI_INVOKE<ExportSummary>("export_query", { id, sql, format, path }, options),
 	/** Rows written or read so far by an export or an import; none when it is not running. */
@@ -86,6 +90,20 @@ export const tauriEvents = {
 };
 
 /* Types */
+export type CellValue = CellValue_Serialize | CellValue_Deserialize;
+
+export type CellValue_Deserialize = {
+	column: string,
+	/**  `None` is `NULL`. */
+	value?: string | null,
+};
+
+export type CellValue_Serialize = {
+	column: string,
+	/**  `None` is `NULL`. */
+	value: string | null,
+};
+
 export type Column = {
 	name: string,
 	/**  As written in SQL, for example `character varying(20)`. */
@@ -202,6 +220,17 @@ export type ExportSummary = {
 	elapsedMs: number,
 };
 
+export type Filter = {
+	column: string,
+	operator: FilterOperator,
+	/**  Ignored by the operators about `NULL`. */
+	value: string,
+};
+
+export type FilterOperator = "equals" | "not-equals" | "less" | "less-or-equal" | "greater" | "greater-or-equal" | 
+/**  Case-insensitive, on the text of the value. */
+"contains" | "starts-with" | "is-null" | "is-not-null";
+
 export type ForeignKey = {
 	columns: string[],
 	targetSchema: string,
@@ -311,6 +340,20 @@ export type RowFormat =
 /**  An array of objects, whose keys name the columns. */
 { format: "json" };
 
+export type RowUpdate = RowUpdate_Serialize | RowUpdate_Deserialize;
+
+export type RowUpdate_Deserialize = {
+	/**  Every column of the primary key, with its value when the row was read. */
+	key: CellValue_Deserialize[],
+	values: CellValue_Deserialize[],
+};
+
+export type RowUpdate_Serialize = {
+	/**  Every column of the primary key, with its value when the row was read. */
+	key: CellValue_Serialize[],
+	values: CellValue_Serialize[],
+};
+
 /**  A schema and its relations, sorted by name. */
 export type Schema = Schema_Serialize | Schema_Deserialize;
 
@@ -342,6 +385,11 @@ export type ServerInfo = {
  *  sessions, so that a long query or a transaction does not get in the way of the others.
  */
 export type SessionId = string;
+
+export type Sort = {
+	column: string,
+	descending: boolean,
+};
 
 /**  What the server says about a statement it refused. */
 export type SqlError = SqlError_Serialize | SqlError_Deserialize;
@@ -376,6 +424,65 @@ export type SslMode =
 "require" | 
 /**  Always encrypt, and check the certificate and the host name. */
 "verify-full";
+
+/**  Changes to save together. */
+export type TableChanges = TableChanges_Serialize | TableChanges_Deserialize;
+
+/**  Changes to save together. */
+export type TableChanges_Deserialize = {
+	updates: RowUpdate_Deserialize[],
+	/**  Columns left out get their default. */
+	inserts: CellValue_Deserialize[][],
+	/**  Primary keys of the rows to delete. */
+	deletes: CellValue_Deserialize[][],
+};
+
+/**  Changes to save together. */
+export type TableChanges_Serialize = {
+	updates: RowUpdate_Serialize[],
+	/**  Columns left out get their default. */
+	inserts: CellValue_Serialize[][],
+	/**  Primary keys of the rows to delete. */
+	deletes: CellValue_Serialize[][],
+};
+
+export type TableColumn = {
+	name: string,
+	/**  As written in SQL, for example `character varying(20)`. */
+	dataType: string,
+	nullable: boolean,
+	primaryKey: boolean,
+	/**  Filled by the server when left out of an insert. */
+	hasDefault: boolean,
+	/**  Computed by the server: never written. */
+	generated: boolean,
+};
+
+export type TablePage = {
+	columns: TableColumn[],
+	/**  Values as PostgreSQL prints them, in the order of `columns`; `None` is `NULL`. */
+	rows: ((string | null)[])[],
+	/**  Whether rows follow this page. */
+	hasMore: boolean,
+	/**  Rows can be changed: a table with a primary key. */
+	editable: boolean,
+};
+
+/**  A page of rows, filtered and sorted. */
+export type TableQuery = {
+	table: TableRef,
+	/**  All must hold. */
+	filters: Filter[],
+	/**  By the primary key when empty, so that pages do not overlap. */
+	sort: Sort[],
+	offset: number,
+	limit: number,
+};
+
+export type TableRef = {
+	schema: string,
+	relation: string,
+};
 
 /* Tauri Specta runtime */
 type EventEmit<T> = [T] extends [null] ? () => Promise<void> : (payload: T) => Promise<void>;

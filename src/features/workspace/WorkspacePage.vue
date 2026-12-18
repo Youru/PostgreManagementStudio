@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { computed, onMounted, provide, ref, shallowRef, watch } from 'vue';
+import { computed, onMounted, provide, ref, shallowRef, useTemplateRef, watch } from 'vue';
 import Button from 'primevue/button';
 import Message from 'primevue/message';
 import ProgressSpinner from 'primevue/progressspinner';
@@ -30,6 +30,7 @@ const schemas = computed(() => structure.value.schemas.value);
 const loading = computed(() => structure.value.loading.value);
 const error = computed(() => structure.value.error.value);
 
+const tabs = useTemplateRef<InstanceType<typeof QueryTabs>>('tabs');
 const exportRequest = shallowRef<ExportRequest | null>(null);
 provide(exportKey, (request) => (exportRequest.value = request));
 const importRequest = shallowRef<ImportRequest | null>(null);
@@ -122,11 +123,12 @@ async function disconnect() {
         :schemas="schemas"
         @export="(schema, relation) => (exportRequest = tableRequest(selected, schema, relation))"
         @import="(schema, relation) => (importRequest = { kind: 'rows', database: selected, schema, relation })"
+        @open="(schema, relation) => tabs?.showTable(schema, relation)"
       />
       <ProgressSpinner v-else-if="loading" class="spinner" aria-label="Chargement de la structure" />
     </SplitterPanel>
     <SplitterPanel :size="75" class="content">
-      <QueryTabs :connection-id="profile.id" :current-database="selected" />
+      <QueryTabs ref="tabs" :connection-id="profile.id" :current-database="selected" />
     </SplitterPanel>
   </Splitter>
   <ExportDialog v-model:request="exportRequest" :connection-id="profile.id" />

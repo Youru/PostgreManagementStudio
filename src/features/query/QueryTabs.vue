@@ -4,10 +4,11 @@ import Button from 'primevue/button';
 import ConfirmDialog from 'primevue/confirmdialog';
 import { useConfirm } from 'primevue/useconfirm';
 import { databasesKey } from '@/features/databases';
+import { TablePanel } from '@/features/table';
 import type { HistoryEntry } from '@/shared/api/bindings';
 import HistoryPanel from './components/HistoryPanel.vue';
 import QueryPanel from './components/QueryPanel.vue';
-import { addTab, closeTab, openSql, reopenTab, shiftActive, updateTab, type QueryTab } from './tabs';
+import { addTab, closeTab, openSql, openTable, reopenTab, shiftActive, updateTab, type QueryTab } from './tabs';
 import { useHistory } from './useHistory';
 import { useTabs } from './useTabs';
 
@@ -25,6 +26,8 @@ const bar = useTemplateRef<HTMLElement>('bar');
 // Panels are created when first shown, then kept with their results and running queries.
 const visited = reactive(new Set<string>());
 const running = reactive(new Set<string>());
+// Table tabs with changes not saved yet.
+const dirty = reactive(new Set<string>());
 const renaming = ref<{ id: string; title: string } | null>(null);
 
 watch(
@@ -43,6 +46,12 @@ const openEntry = (entry: HistoryEntry) => {
   const database = entry.database ?? databases.defaultName;
   state.value = openSql(state.value, entry.sql, database, sameDatabase(database));
 };
+/** Shows the rows of a table of the database shown in the tree. */
+function showTable(schema: string, relation: string) {
+  state.value = openTable(state.value, { schema, relation }, props.currentDatabase, databaseOf);
+}
+defineExpose({ showTable });
+
 const reopen = () => (state.value = reopenTab(state.value));
 const activate = (id: string) => (state.value = { ...state.value, activeId: id });
 
@@ -50,9 +59,21 @@ function close(id: string) {
   state.value = closeTab(state.value, id);
   visited.delete(id);
   running.delete(id);
+  dirty.delete(id);
 }
 
 function requestClose(tab: QueryTab) {
+  if (dirty.has(tab.id)) {
+    confirm.require({
+      header: 'Modifications non enregistrées',
+      defaultFocus: 'reject',
+      message: `Fermer « ${tab.title} » et abandonner ses modifications ?`,
+      acceptProps: { label: 'Fermer sans enregistrer', severity: 'danger' },
+      rejectProps: { label: "Garder l'onglet", severity: 'secondary' },
+      accept: () => close(tab.id),
+    });
+    return;
+  }
   if (!running.has(tab.id)) return close(tab.id);
   confirm.require({
     header: 'Requête en cours',
@@ -149,6 +170,7 @@ onBeforeUnmount(() => window.removeEventListener('keydown', onShortcut, true));
           @keydown="onTabKeydown($event, tab, index)"
         >
           <i v-if="running.has(tab.id)" class="pi pi-spin pi-spinner" role="img" aria-label="Requête en cours" />
+          <i v-else-if="tab.table" class="pi pi-table" role="img" aria-label="Table" />
           <input
             v-if="renaming?.id === tab.id"
             v-model="renaming.title"
@@ -161,7 +183,7 @@ onBeforeUnmount(() => window.removeEventListener('keydown', onShortcut, true));
             @keydown.esc="endRename(false)"
             @blur="endRename(true)"
           />
-          <span v-else class="title">{{ tab.title }}</span>
+          <span v-else class="title">{{ tab.title }}<template v-if="dirty.has(tab.id)"> •</template></span>
           <span v-if="databases.multiple && renaming?.id !== tab.id" class="tab-database">{{ databaseOf(tab) }}</span>
           <button
             type="button"
@@ -217,7 +239,17 @@ onBeforeUnmount(() => window.removeEventListener('keydown', onShortcut, true));
           role="tabpanel"
           :aria-label="tab.title"
         >
+          <TablePanel
+            v-if="tab.table"
+            :connection-id="connectionId"
+            :database="databaseOf(tab)"
+            :schema="tab.table.schema"
+            :relation="tab.table.relation"
+            :active="tab.id === state.activeId"
+            @dirty="(value) => (value ? dirty.add(tab.id) : dirty.delete(tab.id))"
+          />
           <QueryPanel
+            v-else
             :key="databaseOf(tab)"
             :connection-id="connectionId"
             :database="databaseOf(tab)"
@@ -256,7 +288,7 @@ onBeforeUnmount(() => window.removeEventListener('keydown', onShortcut, true));
 .tab-database { max-width: 6rem; overflow: hidden; color: var(--p-text-muted-color); font-size: 0.75rem; text-overflow: ellipsis; white-space: nowrap; }
 .title { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .tab input { width: 9rem; padding: 0 0.2rem; border: 1px solid var(--p-primary-color); border-radius: 2px; outline: none; background: var(--p-content-background); color: inherit; font: inherit; }
-.pi-spinner { flex-shrink: 0; font-size: 0.75rem; }
+.pi-spinner, .tab .pi-table { flex-shrink: 0; font-size: 0.75rem; }
 .close { display: grid; flex-shrink: 0; place-items: center; width: 1.3rem; height: 1.3rem; padding: 0; border: 0; border-radius: var(--p-border-radius-sm); background: none; color: inherit; cursor: pointer; opacity: 0.5; }
 .close:hover { background: var(--p-content-border-color); opacity: 1; }
 .close .pi { font-size: 0.65rem; }

@@ -7,7 +7,11 @@ import type { Relation, RelationKind, Schema } from '@/shared/api/bindings';
 import { filterSchemas, initiallyExpanded, moveForKey, rowKey, visibleRows, type TreeRow } from '../schemaTree';
 
 const props = defineProps<{ schemas: Schema[] }>();
-const emit = defineEmits<{ export: [schema: string, relation: string]; import: [schema: string, relation: Relation] }>();
+const emit = defineEmits<{
+  export: [schema: string, relation: string];
+  import: [schema: string, relation: Relation];
+  open: [schema: string, relation: string];
+}>();
 
 // PrimeVue's Tree renders every node, which freezes the window for seconds on schemas
 // with thousands of tables. Only the lines on screen are rendered here.
@@ -52,6 +56,11 @@ function onKeydown(event: KeyboardEvent) {
   if (event.key === 'e' && active?.type === 'relation') {
     event.preventDefault();
     emit('export', active.schemaName, active.relation.name);
+    return;
+  }
+  if (event.key === 'o' && active?.type === 'relation') {
+    event.preventDefault();
+    emit('open', active.schemaName, active.relation.name);
     return;
   }
   if (event.key === 'i' && active?.type === 'relation' && canImport(active.relation)) {
@@ -117,6 +126,7 @@ function scrollTo(index: number) {
             :aria-level="row.level"
             :aria-expanded="row.expandable ? row.expanded : undefined"
             @click="activate(row)"
+            @dblclick="row.type === 'relation' && emit('open', row.schemaName, row.relation.name)"
           >
             <i
               class="pi chevron"
@@ -144,6 +154,17 @@ function scrollTo(index: number) {
             <span v-else-if="row.type === 'column'" class="hint" :title="row.column.dataType">
               {{ row.column.dataType }}<template v-if="!row.column.nullable"> · non nul</template>
             </span>
+            <button
+              v-if="row.type === 'relation'"
+              type="button"
+              class="action"
+              tabindex="-1"
+              :aria-label="`Ouvrir ${row.label}`"
+              title="Ouvrir les lignes (O ou double-clic)"
+              @click.stop="emit('open', row.schemaName, row.relation.name)"
+            >
+              <i class="pi pi-table" aria-hidden="true" />
+            </button>
             <button
               v-if="row.type === 'relation' && canImport(row.relation)"
               type="button"

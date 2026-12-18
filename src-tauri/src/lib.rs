@@ -50,6 +50,8 @@ fn ipc() -> Builder<tauri::Wry> {
             commands::schema::list_databases,
             commands::query::run_query,
             commands::query::cancel_query,
+            commands::table::read_table,
+            commands::table::save_table,
             commands::export::export_query,
             commands::export::transfer_progress,
             commands::export::cancel_transfer,
