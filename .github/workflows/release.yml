@@ -85,9 +85,16 @@ jobs:
         with:
           path: bundles
           merge-multiple: true
+      # The artifacts keep their folders (nsis/, portable/, deb/, appimage/): flattened here.
+      - name: Gather the files
+        run: |
+          mkdir assets
+          find bundles -type f -exec cp {} assets/ \;
+          ls -l assets
+          test -n "$(ls assets)"
       - uses: softprops/action-gh-release@v2
         with:
           draft: true
           generate_release_notes: true
-          # Each artifact keeps its folders (nsis/, portable/, deb/, appimage/).
-          files: bundles/**/*
+          files: assets/*
+          fail_on_unmatched_files: true
