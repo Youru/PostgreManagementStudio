@@ -52,7 +52,7 @@ pub struct ExportSummary {
     pub elapsed_ms: u32,
 }
 
-/// Shared with the caller while the export runs.
+/// Shared with the caller while an export or an import runs.
 #[derive(Debug, Default)]
 pub struct Progress {
     rows: AtomicU32,
@@ -66,7 +66,15 @@ impl Progress {
         self.rows.load(Ordering::Relaxed)
     }
 
-    /// Stops the export before the next batch of rows. Cancelling the running statement
+    pub(crate) fn add_rows(&self, rows: u32) {
+        self.rows.fetch_add(rows, Ordering::Relaxed);
+    }
+
+    pub(crate) fn is_cancelled(&self) -> bool {
+        self.cancelled.load(Ordering::Relaxed)
+    }
+
+    /// Stops the transfer before the next batch of rows. Cancelling the running statement
     /// on the server stops it sooner.
     pub fn cancel(&self) {
         self.cancelled.store(true, Ordering::Relaxed);

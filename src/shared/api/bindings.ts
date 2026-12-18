@@ -26,10 +26,16 @@ export const commands = {
 	cancelQuery: (id: SessionId, options?: InvokeOptions) => __TAURI_INVOKE<null>("cancel_query", { id }, options),
 	/** Writes every row of a query to a file, using a session of its own. */
 	exportQuery: (id: SessionId, sql: string, format: ExportFormat, path: string, options?: InvokeOptions) => __TAURI_INVOKE<ExportSummary>("export_query", { id, sql, format, path }, options),
-	/** Rows written so far by an export; none when it is not running. */
-	exportProgress: (id: SessionId, options?: InvokeOptions) => __TAURI_INVOKE<number | null>("export_progress", { id }, options),
-	/** Stops an export; it then fails by itself. */
-	cancelExport: (id: SessionId, options?: InvokeOptions) => __TAURI_INVOKE<null>("cancel_export", { id }, options),
+	/** Rows written or read so far by an export or an import; none when it is not running. */
+	transferProgress: (id: SessionId, options?: InvokeOptions) => __TAURI_INVOKE<number | null>("transfer_progress", { id }, options),
+	/** Stops an export or an import; it then fails by itself. */
+	cancelTransfer: (id: SessionId, options?: InvokeOptions) => __TAURI_INVOKE<null>("cancel_transfer", { id }, options),
+	/** Reads the columns and the first rows of a file to import. */
+	previewImport: (path: string, format: RowFormat, options?: InvokeOptions) => __TAURI_INVOKE<ImportPreview>("preview_import", { path, format }, options),
+	/** Inserts the rows of a file into a table, all or none, using a session of its own. */
+	importRows: (id: SessionId, path: string, format: RowFormat, schema: string, table: string, columns: ColumnMapping[], options?: InvokeOptions) => __TAURI_INVOKE<ImportSummary_Serialize>("import_rows", { id, path, format, schema, table, columns }, options),
+	/** Runs a SQL script, all or nothing, using a session of its own. */
+	runScript: (id: SessionId, path: string, options?: InvokeOptions) => __TAURI_INVOKE<ImportSummary_Serialize>("run_script", { id, path }, options),
 	/** Returns the statements run on a connection, the latest first. */
 	listHistory: (connection: ConnectionId, options?: InvokeOptions) => __TAURI_INVOKE<HistoryEntry_Serialize[]>("list_history", { connection }, options),
 	/** Adds a statement to the history of a connection. */
@@ -81,6 +87,12 @@ export type Column = {
 	dataType: string,
 	nullable: boolean,
 	primaryKey: boolean,
+};
+
+/**  A column of the file and the column of the table it fills. */
+export type ColumnMapping = {
+	source: string,
+	target: string,
 };
 
 /**  Error shape returned to the front-end: `{ code, message, sql }`. */
@@ -197,6 +209,29 @@ export type HistoryEntry_Serialize = {
 
 export type HistoryStatus = "succeeded" | "failed" | "cancelled";
 
+/**  The columns found in a file, and its first rows. */
+export type ImportPreview = {
+	columns: string[],
+	rows: ((string | null)[])[],
+};
+
+/**  What a finished import reports. */
+export type ImportSummary = ImportSummary_Serialize | ImportSummary_Deserialize;
+
+/**  What a finished import reports. */
+export type ImportSummary_Deserialize = {
+	/**  Rows inserted; unknown for a script. */
+	rows?: number | null,
+	elapsedMs: number,
+};
+
+/**  What a finished import reports. */
+export type ImportSummary_Serialize = {
+	/**  Rows inserted; unknown for a script. */
+	rows: number | null,
+	elapsedMs: number,
+};
+
 /**  A password whose `Debug` output is redacted so it cannot end up in logs. */
 export type Password = string;
 
@@ -232,6 +267,13 @@ export type ResultColumn = {
 	/**  Short name of the type, for example `int4` or `text[]`. */
 	dataType: string,
 };
+
+/**  How the rows of a file are written. */
+export type RowFormat = 
+/**  The first line names the columns; an empty field is `NULL`. */
+{ format: "csv"; separator: string } | 
+/**  An array of objects, whose keys name the columns. */
+{ format: "json" };
 
 /**  A schema and its relations, sorted by name. */
 export type Schema = Schema_Serialize | Schema_Deserialize;

@@ -73,7 +73,7 @@ async function run() {
   done.value = null;
   rows.value = 0;
   const timer = setInterval(async () => {
-    rows.value = (await commands.exportProgress(id).catch(() => null)) ?? rows.value;
+    rows.value = (await commands.transferProgress(id).catch(() => null)) ?? rows.value;
   }, 300);
   try {
     // A connection of its own: the tabs stay usable, and their transactions do not apply.
@@ -94,7 +94,7 @@ async function run() {
 async function cancel() {
   if (!running.value || cancelling.value) return;
   cancelling.value = true;
-  if (sessionId) await call(commands.cancelExport(sessionId)).catch(() => {});
+  if (sessionId) await call(commands.cancelTransfer(sessionId)).catch(() => {});
 }
 
 onBeforeUnmount(cancel);

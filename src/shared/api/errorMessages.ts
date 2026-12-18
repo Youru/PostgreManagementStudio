@@ -15,6 +15,8 @@ const messages: Record<string, string> = {
   'query.unsupported_copy': 'COPY depuis STDIN ou vers STDOUT n\'est pas pris en charge.',
   'export.without_rows': 'Cette requête ne renvoie pas de lignes à exporter.',
   'export.file': "Le fichier n'a pas pu être écrit.",
+  'import.file': "Le fichier n'a pas pu être lu.",
+  'import.psql_script': 'Ce script contient des commandes propres à psql (COPY … FROM stdin, \\connect…), comme ceux de pg_dump en format texte.',
   'database.error': 'Le serveur a renvoyé une erreur.',
   'secrets.error': "Le trousseau du système n'est pas accessible.",
   'storage.error': "Les fichiers de l'application ne sont pas accessibles.",

@@ -2,11 +2,12 @@
 import { computed, ref, useTemplateRef, watch } from 'vue';
 import InputText from 'primevue/inputtext';
 import VirtualScroller from 'primevue/virtualscroller';
-import type { RelationKind, Schema } from '@/shared/api/bindings';
+import { canImport } from '@/features/import';
+import type { Relation, RelationKind, Schema } from '@/shared/api/bindings';
 import { filterSchemas, initiallyExpanded, moveForKey, rowKey, visibleRows, type TreeRow } from '../schemaTree';
 
 const props = defineProps<{ schemas: Schema[] }>();
-const emit = defineEmits<{ export: [schema: string, relation: string] }>();
+const emit = defineEmits<{ export: [schema: string, relation: string]; import: [schema: string, relation: Relation] }>();
 
 // PrimeVue's Tree renders every node, which freezes the window for seconds on schemas
 // with thousands of tables. Only the lines on screen are rendered here.
@@ -51,6 +52,11 @@ function onKeydown(event: KeyboardEvent) {
   if (event.key === 'e' && active?.type === 'relation') {
     event.preventDefault();
     emit('export', active.schemaName, active.relation.name);
+    return;
+  }
+  if (event.key === 'i' && active?.type === 'relation' && canImport(active.relation)) {
+    event.preventDefault();
+    emit('import', active.schemaName, active.relation);
     return;
   }
   const move = moveForKey(event.key, rows.value, activeIndex.value);
@@ -139,9 +145,20 @@ function scrollTo(index: number) {
               {{ row.column.dataType }}<template v-if="!row.column.nullable"> · non nul</template>
             </span>
             <button
+              v-if="row.type === 'relation' && canImport(row.relation)"
+              type="button"
+              class="action"
+              tabindex="-1"
+              :aria-label="`Importer dans ${row.label}`"
+              title="Importer un fichier CSV ou JSON (I)"
+              @click.stop="emit('import', row.schemaName, row.relation)"
+            >
+              <i class="pi pi-upload" aria-hidden="true" />
+            </button>
+            <button
               v-if="row.type === 'relation'"
               type="button"
-              class="export"
+              class="action export"
               tabindex="-1"
               :aria-label="`Exporter ${row.label}`"
               title="Exporter les lignes (E)"
@@ -170,8 +187,9 @@ function scrollTo(index: number) {
 .row .chevron { width: 1rem; font-size: 0.65rem; text-align: center; }
 .row .pi-key { color: var(--p-primary-color); }
 .name, .hint { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-.export { display: none; flex-shrink: 0; margin-left: auto; padding: 0 0.3rem; border: 0; border-radius: var(--p-border-radius-sm); background: none; color: inherit; cursor: pointer; }
-.row:hover .export, .row.active .export { display: block; }
-.export:hover { background: var(--p-content-border-color); }
+.action { display: none; flex-shrink: 0; padding: 0 0.3rem; border: 0; border-radius: var(--p-border-radius-sm); background: none; color: inherit; cursor: pointer; }
+.action:first-of-type { margin-left: auto; }
+.row:hover .action, .row.active .action { display: block; }
+.action:hover { background: var(--p-content-border-color); }
 .hint { flex: 0 1000 auto; min-width: 3rem; color: var(--p-text-muted-color); font-size: 0.8em; }
 </style>

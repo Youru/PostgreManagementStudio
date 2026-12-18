@@ -35,6 +35,10 @@ pub enum CoreError {
     ExportWithoutRows,
     #[error("could not write the file: {0}")]
     ExportFile(std::io::Error),
+    #[error("could not import the file: {0}")]
+    ImportFile(String),
+    #[error("the script needs psql")]
+    PsqlScript,
     #[error("database error: {0}")]
     Database(String),
     #[error("password storage error: {0}")]
@@ -64,6 +68,8 @@ impl CoreError {
             Self::UnsupportedCopy => "query.unsupported_copy",
             Self::ExportWithoutRows => "export.without_rows",
             Self::ExportFile(_) => "export.file",
+            Self::ImportFile(_) => "import.file",
+            Self::PsqlScript => "import.psql_script",
             Self::Database(_) => "database.error",
             Self::SecretStore(_) => "secrets.error",
             Self::Storage(_) => "storage.error",

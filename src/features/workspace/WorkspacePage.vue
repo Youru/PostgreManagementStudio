@@ -6,6 +6,7 @@ import ProgressSpinner from 'primevue/progressspinner';
 import Splitter from 'primevue/splitter';
 import SplitterPanel from 'primevue/splitterpanel';
 import { ExportDialog, exportKey, tableRequest, type ExportRequest } from '@/features/export';
+import { ImportDialog, type ImportRequest } from '@/features/import';
 import { QueryTabs } from '@/features/query';
 import { commands, type ConnectionProfile } from '@/shared/api/bindings';
 import { call } from '@/shared/api/call';
@@ -20,6 +21,7 @@ const { schemas, loading, error, load } = useSchema(props.profile.id);
 
 const exportRequest = shallowRef<ExportRequest | null>(null);
 provide(exportKey, (request) => (exportRequest.value = request));
+const importRequest = shallowRef<ImportRequest | null>(null);
 
 onMounted(load);
 
@@ -51,6 +53,15 @@ async function disconnect() {
           @click="load"
         />
         <Button
+          icon="pi pi-file-import"
+          variant="text"
+          size="small"
+          severity="secondary"
+          aria-label="Exécuter un script SQL"
+          title="Exécuter un script SQL"
+          @click="importRequest = { kind: 'script' }"
+        />
+        <Button
           icon="pi pi-sign-out"
           variant="text"
           size="small"
@@ -67,6 +78,7 @@ async function disconnect() {
       </Message>
       <SchemaTree v-if="schemas.length > 0 || (!loading && !error)" :key="Number(schemas.length > 0)" class="tree" :schemas="schemas"
         @export="(schema, relation) => (exportRequest = tableRequest(schema, relation))"
+        @import="(schema, relation) => (importRequest = { kind: 'rows', schema, relation })"
       />
       <ProgressSpinner v-else-if="loading" class="spinner" aria-label="Chargement de la structure" />
     </SplitterPanel>
@@ -75,6 +87,7 @@ async function disconnect() {
     </SplitterPanel>
   </Splitter>
   <ExportDialog v-model:request="exportRequest" :connection-id="profile.id" />
+  <ImportDialog v-model:request="importRequest" :connection-id="profile.id" @imported="load" />
 </template>
 
 <style scoped>
