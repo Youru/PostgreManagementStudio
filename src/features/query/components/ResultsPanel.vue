@@ -1,13 +1,16 @@
 <script setup lang="ts">
-import { computed, ref, watch } from 'vue';
+import { computed, inject, ref, watch } from 'vue';
+import Button from 'primevue/button';
 import Message from 'primevue/message';
 import ProgressSpinner from 'primevue/progressspinner';
+import { exportKey, queryRequest } from '@/features/export';
 import { describeError } from '@/shared/api/errorMessages';
 import type { Outcome } from '../useQueryRunner';
 import ResultGrid from './ResultGrid.vue';
 
 const props = defineProps<{ outcomes: Outcome[]; running: boolean; reconnected: boolean }>();
 
+const requestExport = inject(exportKey, null);
 const selected = ref(0);
 // The last statement is the one that matters: the final result, or the failure.
 watch(
@@ -75,6 +78,17 @@ const shorten = (text: string) => text.replace(/\s+/g, ' ').slice(0, 40);
       <footer v-if="outcome.result" role="status">
         <span :class="{ truncated: outcome.result.truncated }">{{ summary(outcome) }}</span>
         <span>{{ outcome.result.elapsedMs.toLocaleString('fr') }} ms</span>
+        <Button
+          v-if="requestExport && outcome.result.columns.length > 0"
+          class="export"
+          icon="pi pi-download"
+          label="Exporter"
+          variant="text"
+          size="small"
+          severity="secondary"
+          title="Exporter toutes les lignes en CSV, JSON ou SQL"
+          @click="requestExport(queryRequest(outcome.statement.text))"
+        />
       </footer>
     </template>
     <p v-else class="center">Ctrl+Entrée exécute la requête sous le curseur, ou la sélection.</p>
@@ -94,6 +108,7 @@ nav button:focus-visible { outline: 2px solid var(--p-primary-color); outline-of
 .error { margin: 0.75rem; overflow-wrap: anywhere; user-select: text; }
 .error p { margin: 0.35rem 0 0; }
 .state { font-size: 0.8rem; opacity: 0.8; }
-footer { display: flex; flex-shrink: 0; gap: 1.5rem; padding: 0.3rem 0.75rem; border-top: 1px solid var(--p-content-border-color); color: var(--p-text-muted-color); font-size: 0.8rem; }
+footer { display: flex; flex-shrink: 0; align-items: center; gap: 1.5rem; padding: 0.3rem 0.75rem; border-top: 1px solid var(--p-content-border-color); color: var(--p-text-muted-color); font-size: 0.8rem; }
+.export { margin: -0.3rem 0 -0.3rem auto; padding-block: 0.15rem; font-size: 0.8rem; }
 .truncated { color: var(--p-orange-500); }
 </style>

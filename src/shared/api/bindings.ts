@@ -24,6 +24,12 @@ export const commands = {
 	runQuery: (id: SessionId, sql: string, options?: InvokeOptions) => __TAURI_INVOKE<QueryResult>("run_query", { id, sql }, options),
 	/** Asks the server to stop the statement being run on a connection. */
 	cancelQuery: (id: SessionId, options?: InvokeOptions) => __TAURI_INVOKE<null>("cancel_query", { id }, options),
+	/** Writes every row of a query to a file, using a session of its own. */
+	exportQuery: (id: SessionId, sql: string, format: ExportFormat, path: string, options?: InvokeOptions) => __TAURI_INVOKE<ExportSummary>("export_query", { id, sql, format, path }, options),
+	/** Rows written so far by an export; none when it is not running. */
+	exportProgress: (id: SessionId, options?: InvokeOptions) => __TAURI_INVOKE<number | null>("export_progress", { id }, options),
+	/** Stops an export; it then fails by itself. */
+	cancelExport: (id: SessionId, options?: InvokeOptions) => __TAURI_INVOKE<null>("cancel_export", { id }, options),
 	/** Returns the statements run on a connection, the latest first. */
 	listHistory: (connection: ConnectionId, options?: InvokeOptions) => __TAURI_INVOKE<HistoryEntry_Serialize[]>("list_history", { connection }, options),
 	/** Adds a statement to the history of a connection. */
@@ -131,6 +137,25 @@ export type ConnectionSettings = {
 	database: string,
 	user: string,
 	sslMode: SslMode,
+};
+
+/**  The kind of file to write, and its options. */
+export type ExportFormat = 
+/**  A header line, then one line per row; `NULL` is an empty field. */
+{ format: "csv"; separator: string; 
+/**  Starts the file with a byte order mark, which Excel needs to read UTF-8. */
+bom: boolean } | 
+/**  An array of objects, one per line. */
+{ format: "json" } | 
+/**  One `INSERT` per row. */
+{ format: "sql"; 
+/**  Inserted as written: the caller quotes it when needed. */
+table: string };
+
+/**  What a finished export reports. */
+export type ExportSummary = {
+	rows: number,
+	elapsedMs: number,
 };
 
 export type ForeignKey = {

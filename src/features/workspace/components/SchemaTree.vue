@@ -6,6 +6,7 @@ import type { RelationKind, Schema } from '@/shared/api/bindings';
 import { filterSchemas, initiallyExpanded, moveForKey, rowKey, visibleRows, type TreeRow } from '../schemaTree';
 
 const props = defineProps<{ schemas: Schema[] }>();
+const emit = defineEmits<{ export: [schema: string, relation: string] }>();
 
 // PrimeVue's Tree renders every node, which freezes the window for seconds on schemas
 // with thousands of tables. Only the lines on screen are rendered here.
@@ -46,6 +47,12 @@ function activate(row: TreeRow) {
 
 function onKeydown(event: KeyboardEvent) {
   if (event.ctrlKey || event.altKey || event.metaKey) return;
+  const active = rows.value[activeIndex.value];
+  if (event.key === 'e' && active?.type === 'relation') {
+    event.preventDefault();
+    emit('export', active.schemaName, active.relation.name);
+    return;
+  }
   const move = moveForKey(event.key, rows.value, activeIndex.value);
   if (!move) return;
   event.preventDefault();
@@ -131,6 +138,17 @@ function scrollTo(index: number) {
             <span v-else-if="row.type === 'column'" class="hint" :title="row.column.dataType">
               {{ row.column.dataType }}<template v-if="!row.column.nullable"> · non nul</template>
             </span>
+            <button
+              v-if="row.type === 'relation'"
+              type="button"
+              class="export"
+              tabindex="-1"
+              :aria-label="`Exporter ${row.label}`"
+              title="Exporter les lignes (E)"
+              @click.stop="emit('export', row.schemaName, row.relation.name)"
+            >
+              <i class="pi pi-download" aria-hidden="true" />
+            </button>
           </div>
         </template>
       </VirtualScroller>
@@ -152,5 +170,8 @@ function scrollTo(index: number) {
 .row .chevron { width: 1rem; font-size: 0.65rem; text-align: center; }
 .row .pi-key { color: var(--p-primary-color); }
 .name, .hint { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.export { display: none; flex-shrink: 0; margin-left: auto; padding: 0 0.3rem; border: 0; border-radius: var(--p-border-radius-sm); background: none; color: inherit; cursor: pointer; }
+.row:hover .export, .row.active .export { display: block; }
+.export:hover { background: var(--p-content-border-color); }
 .hint { flex: 0 1000 auto; min-width: 3rem; color: var(--p-text-muted-color); font-size: 0.8em; }
 </style>

@@ -19,6 +19,7 @@ specta.workspace = true
 tauri-specta.workspace = true
 tracing.workspace = true
 tracing-subscriber.workspace = true
+tauri-plugin-dialog = "2"
 
 [dev-dependencies]
 specta-typescript.workspace = true

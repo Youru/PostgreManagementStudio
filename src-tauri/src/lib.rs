@@ -15,6 +15,8 @@ pub fn run() {
         .init();
 
     if let Err(e) = tauri::Builder::default()
+        .plugin(tauri_plugin_dialog::init())
+        .manage(commands::export::Exports::default())
         .invoke_handler(ipc().invoke_handler())
         .setup(|app| {
             let path = app.path().app_config_dir()?.join("connections.json");
@@ -47,6 +49,9 @@ fn ipc() -> Builder<tauri::Wry> {
             commands::schema::load_schema,
             commands::query::run_query,
             commands::query::cancel_query,
+            commands::export::export_query,
+            commands::export::export_progress,
+            commands::export::cancel_export,
             commands::history::list_history,
             commands::history::record_history,
             commands::history::clear_history,

@@ -12,7 +12,7 @@ interface BaseRow {
 export type TreeRow = BaseRow &
   (
     | { type: 'schema'; schema: Schema }
-    | { type: 'relation'; relation: Relation }
+    | { type: 'relation'; relation: Relation; schemaName: string }
     | { type: 'column'; column: Column }
   );
 
@@ -36,7 +36,7 @@ function pushRelation(rows: TreeRow[], schema: string, relation: Relation, expan
   const key = rowKey(schema, relation.name);
   const open = expanded.has(key);
   const expandable = relation.columns.length > 0;
-  rows.push({ type: 'relation', key, level: 2, label: relation.name, expandable, expanded: open, relation });
+  rows.push({ type: 'relation', key, level: 2, label: relation.name, expandable, expanded: open, relation, schemaName: schema });
   if (!open) return;
   for (const column of relation.columns) {
     rows.push({

@@ -1,10 +1,11 @@
 <script setup lang="ts">
-import { onMounted } from 'vue';
+import { onMounted, provide, shallowRef } from 'vue';
 import Button from 'primevue/button';
 import Message from 'primevue/message';
 import ProgressSpinner from 'primevue/progressspinner';
 import Splitter from 'primevue/splitter';
 import SplitterPanel from 'primevue/splitterpanel';
+import { ExportDialog, exportKey, tableRequest, type ExportRequest } from '@/features/export';
 import { QueryTabs } from '@/features/query';
 import { commands, type ConnectionProfile } from '@/shared/api/bindings';
 import { call } from '@/shared/api/call';
@@ -16,6 +17,9 @@ const props = defineProps<{ profile: ConnectionProfile }>();
 const emit = defineEmits<{ disconnected: [] }>();
 
 const { schemas, loading, error, load } = useSchema(props.profile.id);
+
+const exportRequest = shallowRef<ExportRequest | null>(null);
+provide(exportKey, (request) => (exportRequest.value = request));
 
 onMounted(load);
 
@@ -61,13 +65,16 @@ async function disconnect() {
         <div class="detail">{{ error.message }}</div>
         <Button label="Réessayer" size="small" severity="secondary" @click="load" />
       </Message>
-      <SchemaTree v-if="schemas.length > 0 || (!loading && !error)" :key="Number(schemas.length > 0)" class="tree" :schemas="schemas" />
+      <SchemaTree v-if="schemas.length > 0 || (!loading && !error)" :key="Number(schemas.length > 0)" class="tree" :schemas="schemas"
+        @export="(schema, relation) => (exportRequest = tableRequest(schema, relation))"
+      />
       <ProgressSpinner v-else-if="loading" class="spinner" aria-label="Chargement de la structure" />
     </SplitterPanel>
     <SplitterPanel :size="75" class="content">
       <QueryTabs :connection-id="profile.id" :schemas="schemas" @schema-changed="load" />
     </SplitterPanel>
   </Splitter>
+  <ExportDialog v-model:request="exportRequest" :connection-id="profile.id" />
 </template>
 
 <style scoped>

@@ -31,6 +31,10 @@ pub enum CoreError {
     QueryInterrupted,
     #[error("COPY FROM STDIN and COPY TO STDOUT are not supported")]
     UnsupportedCopy,
+    #[error("the statement returns no rows")]
+    ExportWithoutRows,
+    #[error("could not write the file: {0}")]
+    ExportFile(std::io::Error),
     #[error("database error: {0}")]
     Database(String),
     #[error("password storage error: {0}")]
@@ -58,6 +62,8 @@ impl CoreError {
             Self::QueryCancelled(_) => "query.cancelled",
             Self::QueryInterrupted => "query.interrupted",
             Self::UnsupportedCopy => "query.unsupported_copy",
+            Self::ExportWithoutRows => "export.without_rows",
+            Self::ExportFile(_) => "export.file",
             Self::Database(_) => "database.error",
             Self::SecretStore(_) => "secrets.error",
             Self::Storage(_) => "storage.error",

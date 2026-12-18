@@ -13,6 +13,8 @@ const messages: Record<string, string> = {
   'query.cancelled': 'La requête a été annulée.',
   'query.interrupted': "La connexion a été perdue pendant l'exécution. La requête a peut-être été exécutée : vérifiez avant de la relancer.",
   'query.unsupported_copy': 'COPY depuis STDIN ou vers STDOUT n\'est pas pris en charge.',
+  'export.without_rows': 'Cette requête ne renvoie pas de lignes à exporter.',
+  'export.file': "Le fichier n'a pas pu être écrit.",
   'database.error': 'Le serveur a renvoyé une erreur.',
   'secrets.error': "Le trousseau du système n'est pas accessible.",
   'storage.error': "Les fichiers de l'application ne sont pas accessibles.",

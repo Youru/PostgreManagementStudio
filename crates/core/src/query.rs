@@ -174,7 +174,7 @@ fn is_client_copy(sql: &str) -> bool {
         && words(sql).any(|word| word == "stdin" || word == "stdout")
 }
 
-fn query_error(error: tokio_postgres::Error, offset: u32) -> CoreError {
+pub(crate) fn query_error(error: tokio_postgres::Error, offset: u32) -> CoreError {
     let Some(db) = error.as_db_error() else {
         return error.into();
     };
