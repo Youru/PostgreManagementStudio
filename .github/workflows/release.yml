@@ -89,4 +89,5 @@ jobs:
         with:
           draft: true
           generate_release_notes: true
-          files: bundles/*
+          # Each artifact keeps its folders (nsis/, portable/, deb/, appimage/).
+          files: bundles/**/*
