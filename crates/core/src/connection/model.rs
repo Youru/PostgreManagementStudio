@@ -49,6 +49,9 @@ pub struct ConnectionSettings {
     pub database: String,
     pub user: String,
     pub ssl_mode: SslMode,
+    /// Shows every database of the server, not only `database`, which is opened first.
+    #[serde(default)]
+    pub all_databases: bool,
 }
 
 impl ConnectionSettings {
@@ -143,6 +146,7 @@ mod tests {
             database: "app".into(),
             user: "me".into(),
             ssl_mode: SslMode::Prefer,
+            all_databases: false,
         }
     }
 

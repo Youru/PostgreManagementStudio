@@ -18,7 +18,8 @@ it('quotes names only when needed', () => {
 });
 
 it('exports a whole table under its name', () => {
-  expect(tableRequest('Sales', 'orders')).toEqual({
+  expect(tableRequest('app', 'Sales', 'orders')).toEqual({
+    database: 'app',
     title: 'Sales.orders',
     sql: 'SELECT * FROM "Sales".orders',
     fileName: 'orders',

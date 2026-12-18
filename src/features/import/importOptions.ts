@@ -1,7 +1,9 @@
 import type { Column, ColumnMapping, Relation, RelationKind } from '@/shared/api/bindings';
 
 /** Rows of a file into a table, or a SQL script. */
-export type ImportRequest = { kind: 'rows'; schema: string; relation: Relation } | { kind: 'script' };
+export type ImportRequest =
+  | { kind: 'rows'; database: string; schema: string; relation: Relation }
+  | { kind: 'script'; database: string };
 
 export const SEPARATORS = [
   { value: ';', label: 'Point-virgule ( ; )' },

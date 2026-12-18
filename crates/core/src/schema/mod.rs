@@ -64,6 +64,21 @@ pub struct Column {
     pub primary_key: bool,
 }
 
+/// Lists the databases of the server the user may connect to, sorted by name.
+///
+/// # Errors
+/// Fails when the connection is lost or the server does not answer in time.
+pub async fn list_databases(client: &Client) -> Result<Vec<String>, CoreError> {
+    let sql = "SELECT datname FROM pg_database
+               WHERE datallowconn AND NOT datistemplate
+                 AND has_database_privilege(datname, 'CONNECT')
+               ORDER BY datname";
+    let rows = tokio::time::timeout(LOAD_TIMEOUT, client.query(sql, &[]))
+        .await
+        .map_err(|_| CoreError::Timeout)??;
+    rows.iter().map(|row| Ok(row.try_get(0)?)).collect()
+}
+
 /// Reads all the user schemas; the system ones are left out.
 ///
 /// # Errors

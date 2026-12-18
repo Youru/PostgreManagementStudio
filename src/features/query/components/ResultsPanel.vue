@@ -8,7 +8,7 @@ import { describeError } from '@/shared/api/errorMessages';
 import type { Outcome } from '../useQueryRunner';
 import ResultGrid from './ResultGrid.vue';
 
-const props = defineProps<{ outcomes: Outcome[]; running: boolean; reconnected: boolean }>();
+const props = defineProps<{ outcomes: Outcome[]; running: boolean; reconnected: boolean; database: string }>();
 
 const requestExport = inject(exportKey, null);
 const selected = ref(0);
@@ -87,7 +87,7 @@ const shorten = (text: string) => text.replace(/\s+/g, ' ').slice(0, 40);
           size="small"
           severity="secondary"
           title="Exporter toutes les lignes en CSV, JSON ou SQL"
-          @click="requestExport(queryRequest(outcome.statement.text))"
+          @click="requestExport(queryRequest(database, outcome.statement.text))"
         />
       </footer>
     </template>

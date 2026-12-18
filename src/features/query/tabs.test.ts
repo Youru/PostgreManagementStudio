@@ -31,6 +31,13 @@ describe('tabs', () => {
     expect(second.activeId).toBe(second.tabs[1]?.id);
   });
 
+  it('opens a text on another database in a new tab', () => {
+    const state = openSql(initialState(), 'select 1', 'sales', (tab) => (tab.database ?? 'app') === 'sales');
+
+    expect(state.tabs.map((t) => [t.sql, t.database])).toEqual([['', undefined], ['select 1', 'sales']]);
+    expect(parseState(JSON.stringify(state))?.tabs[1]?.database).toBe('sales');
+  });
+
   it('closing the last tab leaves an empty one', () => {
     const single: TabsState = { tabs: [tab('a')], activeId: 'a', closed: [] };
 

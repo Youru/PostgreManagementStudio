@@ -28,6 +28,9 @@ pub struct HistoryEntry {
     pub row_count: Option<u32>,
     /// What the server answered to a statement it refused.
     pub error: Option<String>,
+    /// Where it ran; missing from entries recorded before databases could be chosen.
+    #[serde(default)]
+    pub database: Option<String>,
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize, Type)]
@@ -157,6 +160,7 @@ mod tests {
             elapsed_ms: 12,
             row_count: Some(3),
             error: None,
+            database: Some("app".into()),
         }
     }
 

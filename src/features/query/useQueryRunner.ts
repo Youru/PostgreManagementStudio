@@ -24,6 +24,7 @@ export function useQueryRunner(
   connectionId: string,
   sessionId: string,
   onEnd: (execution: Execution) => void = () => {},
+  database: string | null = null,
 ) {
   // Shallow: results can hold thousands of rows and are never modified.
   const outcomes = shallowRef<Outcome[]>([]);
@@ -40,7 +41,7 @@ export function useQueryRunner(
   async function open(): Promise<void> {
     connecting = true;
     try {
-      await call(commands.openSession(sessionId, connectionId));
+      await call(commands.openSession(sessionId, connectionId, database));
     } finally {
       connecting = false;
     }

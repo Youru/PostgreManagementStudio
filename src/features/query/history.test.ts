@@ -12,15 +12,16 @@ const entry = (sql: string, executedAt = ''): HistoryEntry => ({
   elapsedMs: 1,
   rowCount: null,
   error: null,
+  database: 'app',
 });
 
 describe('toEntry', () => {
   const ran = (text: string, command: string, change: Partial<QueryResult> = {}) => {
     const result = { columns: [], rows: [], truncated: false, rowCount: 2, elapsedMs: 7, ...change };
-    return toEntry({ outcome: { statement: statement(text, command), result }, startedAt, elapsedMs: 99 });
+    return toEntry({ outcome: { statement: statement(text, command), result }, startedAt, elapsedMs: 99 }, 'app');
   };
   const failed = (code: string) =>
-    toEntry({ outcome: { statement: statement('x'), error: new AppError(code, 'oops') }, startedAt, elapsedMs: 12.6 });
+    toEntry({ outcome: { statement: statement('x'), error: new AppError(code, 'oops') }, startedAt, elapsedMs: 12.6 }, 'app');
 
   it('keeps the count only when it means something', () => {
     const columns = [{ name: 'a', dataType: 'int4' }];

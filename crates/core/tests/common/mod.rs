@@ -23,6 +23,7 @@ pub async fn start() -> (ContainerAsync<Postgres>, ConnectionSettings) {
         database: "postgres".into(),
         user: "postgres".into(),
         ssl_mode: SslMode::Prefer,
+        all_databases: false,
     };
     (container, settings)
 }

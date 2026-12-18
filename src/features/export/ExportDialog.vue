@@ -77,7 +77,7 @@ async function run() {
   }, 300);
   try {
     // A connection of its own: the tabs stay usable, and their transactions do not apply.
-    await call(commands.openSession(id, props.connectionId));
+    await call(commands.openSession(id, props.connectionId, current.database));
     if (cancelling.value) throw new AppError('query.cancelled', 'cancelled while connecting');
     const format = toFormat(options.value, table.value.trim() || current.table);
     done.value = { summary: await call(commands.exportQuery(id, current.sql, format, path)), path };
@@ -110,7 +110,7 @@ onBeforeUnmount(cancel);
     :style="{ width: 'min(34rem, 92vw)' }"
   >
     <div v-if="request" class="export">
-      <p class="source" :title="request.sql.slice(0, 1000)">{{ request.title }}</p>
+      <p class="source" :title="request.sql.slice(0, 1000)">{{ request.database }} · {{ request.title }}</p>
       <SelectButton
         v-model="options.format"
         :options="formatOptions"

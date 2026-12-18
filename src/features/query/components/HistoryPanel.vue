@@ -8,8 +8,8 @@ import type { AppError } from '@/shared/api/call';
 import { describeError } from '@/shared/api/errorMessages';
 import { formatDuration, groupByDay, searchEntries } from '../history';
 
-const props = defineProps<{ entries: HistoryEntry[]; error: AppError | null }>();
-const emit = defineEmits<{ open: [sql: string]; clear: []; close: [] }>();
+const props = defineProps<{ entries: HistoryEntry[]; error: AppError | null; showDatabase: boolean }>();
+const emit = defineEmits<{ open: [entry: HistoryEntry]; clear: []; close: [] }>();
 
 const confirm = useConfirm();
 const search = ref('');
@@ -88,7 +88,7 @@ function requestClear() {
           type="button"
           class="entry"
           :title="`Ouvrir dans un onglet\n\n${entry.sql.slice(0, 1000)}`"
-          @click="emit('open', entry.sql)"
+          @click="emit('open', entry)"
         >
           <span class="sql">{{ entry.sql.slice(0, 300) }}</span>
           <span v-if="entry.error" class="error">{{ entry.error }}</span>
@@ -96,6 +96,7 @@ function requestClear() {
             <i :class="['pi', icons[entry.status].icon, entry.status]" role="img" :aria-label="icons[entry.status].label" />
             <time :datetime="entry.executedAt">{{ time(entry) }}</time>
             <span>{{ details(entry) }}</span>
+            <span v-if="showDatabase && entry.database" class="database"><i class="pi pi-database" aria-hidden="true" />{{ entry.database }}</span>
           </span>
         </button>
       </section>
@@ -123,6 +124,7 @@ h3::first-letter { text-transform: uppercase; }
 .error { overflow: hidden; color: var(--p-red-500); font-size: 0.75rem; text-overflow: ellipsis; white-space: nowrap; }
 .meta { display: flex; align-items: center; gap: 0.5rem; color: var(--p-text-muted-color); font-size: 0.75rem; }
 .meta .pi { font-size: 0.7rem; }
+.database { display: flex; align-items: center; gap: 0.25rem; min-width: 0; margin-left: auto; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .succeeded { color: var(--p-green-500); }
 .failed { color: var(--p-red-500); }
 .cancelled { color: var(--p-orange-500); }

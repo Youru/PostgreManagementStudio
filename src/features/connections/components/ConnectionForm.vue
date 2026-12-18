@@ -1,6 +1,7 @@
 <script setup lang="ts">
 import { computed, nextTick, ref, watch } from 'vue';
 import Button from 'primevue/button';
+import Checkbox from 'primevue/checkbox';
 import InputNumber from 'primevue/inputnumber';
 import InputText from 'primevue/inputtext';
 import Message from 'primevue/message';
@@ -73,7 +74,7 @@ async function run(action: Action) {
       await save();
     } else {
       const profile = stored.value && !dirty.value ? stored.value : await save();
-      await call(commands.openSession(profile.id, profile.id));
+      await call(commands.openSession(profile.id, profile.id, null));
       emit('connected', profile);
     }
   } catch (e) {
@@ -118,6 +119,10 @@ defineExpose({ connect: () => run('connect') });
         <label for="database">Base de données</label>
         <InputText id="database" v-model="form.database" :invalid="!!errors.database" spellcheck="false" />
         <small v-if="errors.database" class="error">{{ errors.database }}</small>
+        <div class="check">
+          <Checkbox v-model="form.allDatabases" input-id="all-databases" binary :disabled="busy !== null" />
+          <label for="all-databases">Afficher toutes les bases du serveur</label>
+        </div>
       </div>
       <div class="field wide">
         <label for="user">Utilisateur</label>
@@ -211,6 +216,7 @@ defineExpose({ connect: () => run('connect') });
 <style scoped>
 form { display: grid; gap: 1.25rem; max-width: 34rem; }
 fieldset { display: grid; grid-template-columns: 1fr 8rem; gap: 1rem; margin: 0; padding: 0; border: 0; min-width: 0; }
+.check { display: flex; align-items: center; gap: 0.5rem; margin-top: 0.25rem; font-size: 0.9rem; }
 .field { display: flex; flex-direction: column; gap: 0.35rem; min-width: 0; }
 .wide { grid-column: 1 / -1; }
 label { font-weight: 600; font-size: 0.9rem; }

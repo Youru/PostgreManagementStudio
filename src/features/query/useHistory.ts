@@ -28,8 +28,8 @@ export function useHistory(connectionId: string) {
       entries.value = [...entries.value.filter((entry) => !known.has(entry.executedAt)), ...stored];
     });
 
-  async function record(execution: Execution): Promise<void> {
-    const entry = toEntry(execution);
+  async function record(execution: Execution, database: string): Promise<void> {
+    const entry = toEntry(execution, database);
     if (!entry) return;
     entries.value = [entry, ...entries.value].slice(0, MAX_ENTRIES);
     await attempt(async () => {

@@ -3,6 +3,8 @@ export interface QueryTab {
   id: string;
   title: string;
   sql: string;
+  /** Where its queries run; the database of the connection when missing. */
+  database?: string;
 }
 
 /** Always holds at least one tab, and `activeId` is the id of one of them. */
@@ -15,9 +17,10 @@ export interface TabsState {
 
 const MAX_CLOSED = 10;
 
-function newTab(tabs: QueryTab[], sql = ''): QueryTab {
+function newTab(tabs: QueryTab[], sql = '', database?: string): QueryTab {
   const numbers = tabs.map((tab) => Number(/^Requête (\d+)$/.exec(tab.title)?.[1] ?? 0));
-  return { id: crypto.randomUUID(), title: `Requête ${Math.max(0, ...numbers) + 1}`, sql };
+  const tab = { id: crypto.randomUUID(), title: `Requête ${Math.max(0, ...numbers) + 1}`, sql };
+  return database ? { ...tab, database } : tab;
 }
 
 export function initialState(sql = ''): TabsState {
@@ -25,15 +28,19 @@ export function initialState(sql = ''): TabsState {
   return { tabs: [tab], activeId: tab.id, closed: [] };
 }
 
-export function addTab(state: TabsState, sql = ''): TabsState {
-  const tab = newTab(state.tabs, sql);
+export function addTab(state: TabsState, sql = '', database?: string): TabsState {
+  const tab = newTab(state.tabs, sql, database);
   return { ...state, tabs: [...state.tabs, tab], activeId: tab.id };
 }
 
-/** Shows a text in a new tab, or in the active one when it is empty. */
-export function openSql(state: TabsState, sql: string): TabsState {
+/**
+ * Shows a text in a new tab, or in the active one when it is empty and on the same database.
+ * `same` tells whether a tab runs on the given database.
+ */
+export function openSql(state: TabsState, sql: string, database?: string, same = (tab: QueryTab) => tab.database === database): TabsState {
   const active = state.tabs.find((tab) => tab.id === state.activeId);
-  return active?.sql.trim() ? addTab(state, sql) : updateTab(state, state.activeId, { sql });
+  if (active && !active.sql.trim() && same(active)) return updateTab(state, state.activeId, { sql });
+  return addTab(state, sql, database);
 }
 
 /** Activates the neighbour of the closed tab; closing the last one leaves an empty tab. */
@@ -69,7 +76,8 @@ export function updateTab(state: TabsState, id: string, change: Partial<Omit<Que
 const isTab = (value: unknown): value is QueryTab =>
   typeof value === 'object' &&
   value !== null &&
-  ['id', 'title', 'sql'].every((key) => typeof (value as Record<string, unknown>)[key] === 'string');
+  ['id', 'title', 'sql'].every((key) => typeof (value as Record<string, unknown>)[key] === 'string') &&
+  ['string', 'undefined'].includes(typeof (value as Record<string, unknown>).database);
 
 /** Reads what was stored; null when there is nothing usable. */
 export function parseState(json: string | null): TabsState | null {

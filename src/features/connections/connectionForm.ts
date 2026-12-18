@@ -13,6 +13,7 @@ export interface ConnectionFormState {
   database: string | undefined;
   user: string | undefined;
   sslMode: ConnectionSettings['sslMode'];
+  allDatabases: boolean;
   password: string | undefined;
   forgetPassword: boolean;
 }
@@ -27,8 +28,9 @@ export function toFormState(profile: ConnectionProfile | null): ConnectionFormSt
     database: 'postgres',
     user: 'postgres',
     sslMode: 'prefer',
+    allDatabases: false,
   };
-  return { ...settings, password: '', forgetPassword: false };
+  return { ...settings, allDatabases: settings.allDatabases ?? false, password: '', forgetPassword: false };
 }
 
 export function validate(form: ConnectionFormState): FormErrors {
@@ -52,6 +54,7 @@ export function toDraft(form: ConnectionFormState, id: string | null): Connectio
       database: form.database ?? '',
       user: form.user ?? '',
       sslMode: form.sslMode,
+      allDatabases: form.allDatabases,
     },
     password: passwordChange(form),
   };

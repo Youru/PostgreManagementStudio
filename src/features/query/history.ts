@@ -4,7 +4,7 @@ import type { Execution } from './useQueryRunner';
 const COUNTED = ['insert', 'update', 'delete', 'merge', 'with', 'copy'];
 
 /** What to keep of an execution; null when the statement never ran, or holds a password. */
-export function toEntry({ outcome, startedAt, elapsedMs }: Execution): HistoryEntry | null {
+export function toEntry({ outcome, startedAt, elapsedMs }: Execution, database: string): HistoryEntry | null {
   const { statement, result, error } = outcome;
   // Other failures happen before the statement is sent, such as an unreachable server.
   if (error && !error.code.startsWith('query.')) return null;
@@ -20,6 +20,7 @@ export function toEntry({ outcome, startedAt, elapsedMs }: Execution): HistoryEn
     elapsedMs: result?.elapsedMs ?? Math.round(elapsedMs),
     rowCount: counted ? result.rowCount : null,
     error: error && status === 'failed' ? (error.sql?.message ?? error.message) : null,
+    database,
   };
 }
 

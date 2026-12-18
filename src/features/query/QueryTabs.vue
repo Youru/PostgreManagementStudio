@@ -1,22 +1,26 @@
 <script setup lang="ts">
-import { nextTick, onBeforeUnmount, onMounted, reactive, ref, useTemplateRef, watch } from 'vue';
+import { inject, nextTick, onBeforeUnmount, onMounted, reactive, ref, useTemplateRef, watch } from 'vue';
 import Button from 'primevue/button';
 import ConfirmDialog from 'primevue/confirmdialog';
 import { useConfirm } from 'primevue/useconfirm';
-import type { Schema } from '@/shared/api/bindings';
+import { databasesKey } from '@/features/databases';
+import type { HistoryEntry } from '@/shared/api/bindings';
 import HistoryPanel from './components/HistoryPanel.vue';
 import QueryPanel from './components/QueryPanel.vue';
 import { addTab, closeTab, openSql, reopenTab, shiftActive, updateTab, type QueryTab } from './tabs';
 import { useHistory } from './useHistory';
 import { useTabs } from './useTabs';
 
-const props = defineProps<{ connectionId: string; schemas: Schema[] }>();
-const emit = defineEmits<{ schemaChanged: [] }>();
+/** `currentDatabase` is the one of new tabs. */
+const props = defineProps<{ connectionId: string; currentDatabase: string }>();
 
 const confirm = useConfirm();
 const state = useTabs(props.connectionId);
 const { entries, error: historyError, load, record, clear } = useHistory(props.connectionId);
 const historyShown = ref(false);
+const databases = inject(databasesKey)!;
+const databaseOf = (tab: QueryTab) => tab.database ?? databases.defaultName;
+const sameDatabase = (database: string) => (tab: QueryTab) => databaseOf(tab) === database;
 const bar = useTemplateRef<HTMLElement>('bar');
 // Panels are created when first shown, then kept with their results and running queries.
 const visited = reactive(new Set<string>());
@@ -34,7 +38,11 @@ watch(
 );
 
 const tabElement = (id: string) => bar.value?.querySelector<HTMLElement>(`[data-tab="${id}"]`);
-const add = () => (state.value = addTab(state.value));
+const add = () => (state.value = addTab(state.value, '', props.currentDatabase));
+const openEntry = (entry: HistoryEntry) => {
+  const database = entry.database ?? databases.defaultName;
+  state.value = openSql(state.value, entry.sql, database, sameDatabase(database));
+};
 const reopen = () => (state.value = reopenTab(state.value));
 const activate = (id: string) => (state.value = { ...state.value, activeId: id });
 
@@ -133,7 +141,7 @@ onBeforeUnmount(() => window.removeEventListener('keydown', onShortcut, true));
           :aria-selected="tab.id === state.activeId"
           :aria-controls="`panel-${tab.id}`"
           :tabindex="tab.id === state.activeId ? 0 : -1"
-          :title="`${tab.title} (double-clic pour renommer)`"
+          :title="`${tab.title}${databases.multiple ? ` · ${databaseOf(tab)}` : ''} (double-clic pour renommer)`"
           @click="activate(tab.id)"
           @dblclick="startRename(tab)"
           @mousedown.middle.prevent
@@ -154,6 +162,7 @@ onBeforeUnmount(() => window.removeEventListener('keydown', onShortcut, true));
             @blur="endRename(true)"
           />
           <span v-else class="title">{{ tab.title }}</span>
+          <span v-if="databases.multiple && renaming?.id !== tab.id" class="tab-database">{{ databaseOf(tab) }}</span>
           <button
             type="button"
             class="close"
@@ -209,15 +218,15 @@ onBeforeUnmount(() => window.removeEventListener('keydown', onShortcut, true));
           :aria-label="tab.title"
         >
           <QueryPanel
+            :key="databaseOf(tab)"
             :connection-id="connectionId"
-            :session-id="tab.id"
+            :database="databaseOf(tab)"
             :sql="tab.sql"
-            :schemas="schemas"
             :active="tab.id === state.activeId"
-            :record="record"
+            :record="(execution) => record(execution, databaseOf(tab))"
             @update:sql="state = updateTab(state, tab.id, { sql: $event })"
+            @update:database="state = updateTab(state, tab.id, { database: $event })"
             @running="setRunning(tab.id, $event)"
-            @schema-changed="emit('schemaChanged')"
           />
         </div>
       </template>
@@ -225,7 +234,8 @@ onBeforeUnmount(() => window.removeEventListener('keydown', onShortcut, true));
         v-if="historyShown"
         :entries="entries"
         :error="historyError"
-        @open="state = openSql(state, $event)"
+        :show-database="databases.multiple"
+        @open="openEntry"
         @clear="clear"
         @close="historyShown = false"
       />
@@ -243,6 +253,7 @@ onBeforeUnmount(() => window.removeEventListener('keydown', onShortcut, true));
 .tab:hover { color: var(--p-text-color); }
 .tab[aria-selected='true'] { border-bottom-color: var(--p-primary-color); background: var(--p-content-background); color: var(--p-text-color); }
 .tab:focus-visible { outline: 2px solid var(--p-primary-color); outline-offset: -2px; }
+.tab-database { max-width: 6rem; overflow: hidden; color: var(--p-text-muted-color); font-size: 0.75rem; text-overflow: ellipsis; white-space: nowrap; }
 .title { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .tab input { width: 9rem; padding: 0 0.2rem; border: 1px solid var(--p-primary-color); border-radius: 2px; outline: none; background: var(--p-content-background); color: inherit; font: inherit; }
 .pi-spinner { flex-shrink: 0; font-size: 0.75rem; }

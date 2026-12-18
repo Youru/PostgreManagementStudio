@@ -19,4 +19,6 @@ export function useTabs(connectionId: string): ShallowRef<TabsState> {
 export function forgetTabs(connectionId: string): void {
   localStorage.removeItem(storageKey(connectionId));
   localStorage.removeItem(draftKey(connectionId));
+  // The database last shown in the tree.
+  localStorage.removeItem(`workspace-database:${connectionId}`);
 }

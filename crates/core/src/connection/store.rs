@@ -238,6 +238,7 @@ mod tests {
                 database: "app".into(),
                 user: "me".into(),
                 ssl_mode: SslMode::Prefer,
+                all_databases: false,
             },
             password,
         }

@@ -3,6 +3,7 @@ import type { ExportFormat } from '@/shared/api/bindings';
 
 /** What to export: every row of a query. */
 export interface ExportRequest {
+  database: string;
   /** Shown to say what is being exported. */
   title: string;
   sql: string;
@@ -37,13 +38,13 @@ export const formats: Record<FormatName, { label: string; extension: string }> =
 /** Quotes a name when PostgreSQL would otherwise change or refuse it. */
 export const quoteIdent = (name: string) => (/^[a-z_][a-z0-9_$]*$/.test(name) ? name : `"${name.replaceAll('"', '""')}"`);
 
-export function tableRequest(schema: string, relation: string): ExportRequest {
+export function tableRequest(database: string, schema: string, relation: string): ExportRequest {
   const table = `${quoteIdent(schema)}.${quoteIdent(relation)}`;
-  return { title: `${schema}.${relation}`, sql: `SELECT * FROM ${table}`, fileName: relation, table };
+  return { database, title: `${schema}.${relation}`, sql: `SELECT * FROM ${table}`, fileName: relation, table };
 }
 
-export function queryRequest(sql: string): ExportRequest {
-  return { title: sql.replace(/\s+/g, ' ').trim().slice(0, 200), sql, fileName: 'export', table: 'nom_de_la_table' };
+export function queryRequest(database: string, sql: string): ExportRequest {
+  return { database, title: sql.replace(/\s+/g, ' ').trim().slice(0, 200), sql, fileName: 'export', table: 'nom_de_la_table' };
 }
 
 export function toFormat(options: ExportOptions, table: string): ExportFormat {

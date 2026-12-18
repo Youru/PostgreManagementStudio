@@ -12,7 +12,7 @@ import { fileName, formatFor, mappings, matchColumns, SEPARATORS, type ImportReq
 
 const props = defineProps<{ connectionId: string }>();
 const request = defineModel<ImportRequest | null>('request', { required: true });
-const emit = defineEmits<{ imported: [] }>();
+const emit = defineEmits<{ imported: [database: string] }>();
 
 const path = ref<string | null>(null);
 const separator = ref(';');
@@ -109,7 +109,7 @@ async function run() {
   }, 300);
   try {
     // A connection of its own: the tabs stay usable.
-    await call(commands.openSession(id, props.connectionId));
+    await call(commands.openSession(id, props.connectionId, current.database));
     if (cancelling.value) throw new AppError('query.cancelled', 'cancelled while connecting');
     if (current.kind === 'rows') {
       const columns = mappings(matches.value);
@@ -120,7 +120,7 @@ async function run() {
       const summary = await call(commands.runScript(id, file));
       done.value = `Script exécuté en ${(summary.elapsedMs / 1000).toLocaleString('fr')} s.`;
     }
-    emit('imported');
+    emit('imported', current.database);
   } catch (e) {
     error.value = toAppError(e);
   } finally {
@@ -150,7 +150,8 @@ onBeforeUnmount(cancel);
     :style="{ width: preview ? 'min(52rem, 94vw)' : 'min(34rem, 92vw)' }"
   >
     <div v-if="request" class="import">
-      <p v-if="target" class="source">Dans {{ target.schema }}.{{ target.relation.name }}</p>
+      <p v-if="target" class="source">Dans {{ target.database }} · {{ target.schema }}.{{ target.relation.name }}</p>
+      <p v-else class="source">Sur la base {{ request.database }}</p>
       <div class="file">
         <Button
           :label="path ? 'Changer de fichier' : 'Choisir un fichier'"

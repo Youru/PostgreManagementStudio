@@ -44,15 +44,21 @@ pub async fn test_connection(
     Ok(connection::test_connection(settings, password.as_ref()).await?)
 }
 
-/// Opens a session on a saved connection, replacing the one with the same identifier.
+/// Opens a session on a saved connection, replacing the one with the same identifier. It
+/// goes to `database` when given, rather than to the one of the connection.
 #[tauri::command]
 pub async fn open_session(
     app: AppHandle,
     sessions: State<'_, Sessions>,
     id: SessionId,
     connection: ConnectionId,
+    database: Option<String>,
 ) -> Result<(), CommandError> {
-    let (settings, password) = with_store(app, move |store| store.credentials(connection)).await?;
+    let (mut settings, password) =
+        with_store(app, move |store| store.credentials(connection)).await?;
+    if let Some(database) = database {
+        settings.database = database;
+    }
     Ok(sessions.open(id, settings, password.as_ref()).await?)
 }
 

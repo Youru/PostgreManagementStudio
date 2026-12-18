@@ -25,8 +25,8 @@ it('keeps once what ran while the history was being read', async () => {
   listHistory.mockReturnValueOnce(new Promise((resolve) => (finish = resolve)));
   const history = useHistory('a');
   const loading = history.load();
-  await history.record(execution('one', 1));
-  await history.record(execution('two', 2));
+  await history.record(execution('one', 1), 'app');
+  await history.record(execution('two', 2), 'app');
 
   finish([{ rowCount: null, error: null, ...recordHistory.mock.calls[0]![1] } as never]);
   await loading;
@@ -38,7 +38,7 @@ it('still shows an entry that could not be saved, with the error', async () => {
   recordHistory.mockRejectedValueOnce({ code: 'storage.error', message: '', sql: null });
   const history = useHistory('a');
 
-  await history.record(execution('one', 1));
+  await history.record(execution('one', 1), 'app');
 
   expect(history.entries.value).toHaveLength(1);
   expect(history.error.value?.code).toBe('storage.error');

@@ -36,7 +36,7 @@ describe('useQueryRunner', () => {
     const runner = useQueryRunner('a1', 's1');
 
     await runner.run([statement('a')]);
-    expect(openSession).toHaveBeenCalledWith('s1', 'a1');
+    expect(openSession).toHaveBeenCalledWith('s1', 'a1', null);
     expect(runner.reconnected.value).toBe(false);
 
     await runner.run([statement('b')]);

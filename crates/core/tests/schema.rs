@@ -124,3 +124,40 @@ async fn client_after_close_or_lost_connection_is_closed() {
         assert_eq!(error.code(), "connection.closed");
     }
 }
+
+#[tokio::test]
+async fn list_databases_returns_those_the_user_may_open() {
+    let (_container, mut settings) = common::start().await;
+    let sessions = Sessions::default();
+    let id = SessionId::random();
+    let password = Password::new(common::PASSWORD);
+    sessions
+        .open(id, settings.clone(), Some(&password))
+        .await
+        .unwrap();
+    let client = sessions.client(id).unwrap();
+    for sql in [
+        "CREATE DATABASE \"Ventes 2024\"",
+        "CREATE DATABASE closed",
+        "ALTER DATABASE closed ALLOW_CONNECTIONS false",
+        "CREATE DATABASE private",
+        "REVOKE CONNECT ON DATABASE private FROM PUBLIC",
+        "CREATE ROLE reader LOGIN PASSWORD 'reader'",
+    ] {
+        client.batch_execute(sql).await.unwrap();
+    }
+
+    let all = schema::list_databases(&client).await.unwrap();
+    settings.user = "reader".into();
+    let reader = SessionId::random();
+    sessions
+        .open(reader, settings, Some(&Password::new("reader")))
+        .await
+        .unwrap();
+    let allowed = schema::list_databases(&sessions.client(reader).unwrap())
+        .await
+        .unwrap();
+
+    assert_eq!(all, ["Ventes 2024", "postgres", "private"]);
+    assert_eq!(allowed, ["Ventes 2024", "postgres"]);
+}

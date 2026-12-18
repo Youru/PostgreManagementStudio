@@ -27,6 +27,7 @@ async fn test_connection_with_bad_settings_returns_specific_codes() {
     };
     let tls_required = ConnectionSettings {
         ssl_mode: SslMode::Require,
+        all_databases: false,
         ..valid.clone()
     };
     let cases = [
@@ -65,6 +66,7 @@ async fn test_connection_with_closed_port_is_unreachable() {
         database: "postgres".into(),
         user: "postgres".into(),
         ssl_mode: SslMode::Disable,
+        all_databases: false,
     };
 
     let error = test_connection(settings, None).await.unwrap_err();

@@ -4,7 +4,7 @@ import { toDraft, toFormState, validate } from './connectionForm';
 
 const profile: ConnectionProfile = {
   id: 'a1',
-  settings: { name: 'Local', host: 'db', port: 5433, database: 'app', user: 'me', sslMode: 'require' },
+  settings: { name: 'Local', host: 'db', port: 5433, database: 'app', user: 'me', sslMode: 'require', allDatabases: true },
   hasPassword: true,
 };
 

@@ -7,19 +7,24 @@ import * as __TAURI_EVENT from "@tauri-apps/api/event";
 /** Commands */
 export const commands = {
 	/** Returns the saved connections. */
-	listConnections: (options?: InvokeOptions) => __TAURI_INVOKE<ConnectionProfile[]>("list_connections", undefined, options),
+	listConnections: (options?: InvokeOptions) => __TAURI_INVOKE<ConnectionProfile_Serialize[]>("list_connections", undefined, options),
 	/** Creates or updates a connection. */
-	saveConnection: (draft: ConnectionDraft_Deserialize, options?: InvokeOptions) => __TAURI_INVOKE<ConnectionProfile>("save_connection", { draft }, options),
+	saveConnection: (draft: ConnectionDraft_Deserialize, options?: InvokeOptions) => __TAURI_INVOKE<ConnectionProfile_Serialize>("save_connection", { draft }, options),
 	/** Deletes a connection, its stored password and its history. */
 	deleteConnection: (id: ConnectionId, options?: InvokeOptions) => __TAURI_INVOKE<null>("delete_connection", { id }, options),
 	/** Tries to connect with the draft, without saving it. */
 	testConnection: (draft: ConnectionDraft_Deserialize, options?: InvokeOptions) => __TAURI_INVOKE<ServerInfo>("test_connection", { draft }, options),
-	/** Opens a session on a saved connection, replacing the one with the same identifier. */
-	openSession: (id: SessionId, connection: ConnectionId, options?: InvokeOptions) => __TAURI_INVOKE<null>("open_session", { id, connection }, options),
+	/**
+	 * Opens a session on a saved connection, replacing the one with the same identifier. It
+	 * goes to `database` when given, rather than to the one of the connection.
+	 */
+	openSession: (id: SessionId, connection: ConnectionId, database: string | null, options?: InvokeOptions) => __TAURI_INVOKE<null>("open_session", { id, connection, database }, options),
 	/** Closes a session; does nothing when it is not open. */
 	closeSession: (id: SessionId, options?: InvokeOptions) => __TAURI_INVOKE<void>("close_session", { id }, options),
 	/** Reads the schemas, relations and columns of an open connection. */
 	loadSchema: (id: SessionId, options?: InvokeOptions) => __TAURI_INVOKE<Schema_Serialize[]>("load_schema", { id }, options),
+	/** Lists the databases of the server the session's user may connect to. */
+	listDatabases: (id: SessionId, options?: InvokeOptions) => __TAURI_INVOKE<string[]>("list_databases", { id }, options),
 	/** Runs one SQL statement on an open connection and returns its first rows. */
 	runQuery: (id: SessionId, sql: string, options?: InvokeOptions) => __TAURI_INVOKE<QueryResult>("run_query", { id, sql }, options),
 	/** Asks the server to stop the statement being run on a connection. */
@@ -120,14 +125,14 @@ export type ConnectionDraft = ConnectionDraft_Serialize | ConnectionDraft_Deseri
 /**  Form content: a new connection (`id` is `None`) or changes to a saved one. */
 export type ConnectionDraft_Deserialize = {
 	id?: ConnectionId | null,
-	settings: ConnectionSettings,
+	settings: ConnectionSettings_Deserialize,
 	password: PasswordChange,
 };
 
 /**  Form content: a new connection (`id` is `None`) or changes to a saved one. */
 export type ConnectionDraft_Serialize = {
 	id: ConnectionId | null,
-	settings: ConnectionSettings,
+	settings: ConnectionSettings_Serialize,
 	password: PasswordChange,
 };
 
@@ -135,20 +140,47 @@ export type ConnectionDraft_Serialize = {
 export type ConnectionId = string;
 
 /**  A saved connection. The password itself is never part of it. */
-export type ConnectionProfile = {
+export type ConnectionProfile = ConnectionProfile_Serialize | ConnectionProfile_Deserialize;
+
+/**  A saved connection. The password itself is never part of it. */
+export type ConnectionProfile_Deserialize = {
 	id: ConnectionId,
-	settings: ConnectionSettings,
+	settings: ConnectionSettings_Deserialize,
+	hasPassword: boolean,
+};
+
+/**  A saved connection. The password itself is never part of it. */
+export type ConnectionProfile_Serialize = {
+	id: ConnectionId,
+	settings: ConnectionSettings_Serialize,
 	hasPassword: boolean,
 };
 
 /**  Everything needed to reach a database, except the password. */
-export type ConnectionSettings = {
+export type ConnectionSettings = ConnectionSettings_Serialize | ConnectionSettings_Deserialize;
+
+/**  Everything needed to reach a database, except the password. */
+export type ConnectionSettings_Deserialize = {
 	name: string,
 	host: string,
 	port: number,
 	database: string,
 	user: string,
 	sslMode: SslMode,
+	/**  Shows every database of the server, not only `database`, which is opened first. */
+	allDatabases?: boolean,
+};
+
+/**  Everything needed to reach a database, except the password. */
+export type ConnectionSettings_Serialize = {
+	name: string,
+	host: string,
+	port: number,
+	database: string,
+	user: string,
+	sslMode: SslMode,
+	/**  Shows every database of the server, not only `database`, which is opened first. */
+	allDatabases: boolean,
 };
 
 /**  The kind of file to write, and its options. */
@@ -192,6 +224,8 @@ export type HistoryEntry_Deserialize = {
 	rowCount?: number | null,
 	/**  What the server answered to a statement it refused. */
 	error?: string | null,
+	/**  Where it ran; missing from entries recorded before databases could be chosen. */
+	database?: string | null,
 };
 
 /**  A statement that was sent to the server, and how it ended. */
@@ -205,6 +239,8 @@ export type HistoryEntry_Serialize = {
 	rowCount: number | null,
 	/**  What the server answered to a statement it refused. */
 	error: string | null,
+	/**  Where it ran; missing from entries recorded before databases could be chosen. */
+	database: string | null,
 };
 
 export type HistoryStatus = "succeeded" | "failed" | "cancelled";
