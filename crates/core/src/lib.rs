@@ -1,4 +1,4 @@
-//! Domain logic of `PostgreViewer`, independent of the Tauri shell.
+//! Domain logic of `PostgreManagementStudio`, independent of the Tauri shell.
 
 pub mod connection;
 pub mod error;

@@ -1,4 +1,6 @@
-# PostgreViewer
+# PostgreManagementStudio
+
+The application was named PostgreViewer at first: its identifier `dev.postgreviewer.app` stays, as the saved connections and passwords are stored under it.
 
 PostgreSQL GUI client (Beekeeper Studio-like) for Windows and Linux.
 

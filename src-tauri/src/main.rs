@@ -2,5 +2,5 @@
 #![cfg_attr(not(debug_assertions), windows_subsystem = "windows")]
 
 fn main() {
-    postgre_viewer_lib::run();
+    postgre_management_studio_lib::run();
 }

@@ -1,11 +1,11 @@
 [package]
-name = "postgre-viewer"
+name = "postgre-management-studio"
 version.workspace = true
 edition.workspace = true
 license.workspace = true
 
 [lib]
-name = "postgre_viewer_lib"
+name = "postgre_management_studio_lib"
 crate-type = ["staticlib", "cdylib", "rlib"]
 
 [build-dependencies]

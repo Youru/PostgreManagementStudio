@@ -73,7 +73,7 @@ async fn connect(
         .port(settings.port)
         .dbname(&settings.database)
         .user(&settings.user)
-        .application_name("PostgreViewer")
+        .application_name("PostgreManagementStudio")
         .ssl_mode(match settings.ssl_mode {
             SslMode::Disable => config::SslMode::Disable,
             SslMode::Prefer => config::SslMode::Prefer,

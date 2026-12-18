@@ -65,11 +65,11 @@ jobs:
         run: |
           $version = (Get-Content src-tauri/tauri.conf.json | ConvertFrom-Json).version
           New-Item -ItemType Directory -Force target/release/bundle/portable | Out-Null
-          Copy-Item target/release/postgre-viewer.exe target/release/bundle/PostgreViewer.exe
-          Compress-Archive -Path target/release/bundle/PostgreViewer.exe -DestinationPath "target/release/bundle/portable/PostgreViewer_${version}_x64-portable.zip" -Force
+          Copy-Item target/release/postgre-management-studio.exe target/release/bundle/PostgreManagementStudio.exe
+          Compress-Archive -Path target/release/bundle/PostgreManagementStudio.exe -DestinationPath "target/release/bundle/portable/PostgreManagementStudio_${version}_x64-portable.zip" -Force
       - uses: actions/upload-artifact@v4
         with:
-          name: PostgreViewer-${{ matrix.name }}
+          name: PostgreManagementStudio-${{ matrix.name }}
           path: ${{ matrix.bundles }}
           if-no-files-found: error
 
